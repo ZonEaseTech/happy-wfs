@@ -50,7 +50,7 @@ describe('discoverCodexSkills', () => {
             '# Writing Plans',
         ].join('\n'));
 
-        writeSkill(home, '.codex/plugins/cache/superpowers/1.0.0/skills/brainstorming', [
+        writeSkill(home, '.codex/plugins/cache/superpowers-dev/superpowers/1.0.0/skills/brainstorming', [
             '---',
             'name: brainstorming',
             'description: Explore ideas before building',
@@ -63,8 +63,20 @@ describe('discoverCodexSkills', () => {
         expect(skills).toEqual([
             { name: 'pma', description: 'Project management assistant', source: 'agents' },
             { name: 'imagegen', description: 'Generate images', source: 'codex' },
-            { name: 'brainstorming', description: 'Explore ideas before building', source: 'codex-plugin-cache' },
+            { name: 'superpowers:brainstorming', description: 'Explore ideas before building', source: 'codex-plugin-cache' },
         ]);
+    });
+
+    it('names plugin skills after their plugin, the way Codex does', () => {
+        const home = makeHome();
+        writeSkill(home, '.codex/plugins/cache/wfs/wfs/local/skills/project', ['---', 'name: project', '---'].join('\n'));
+        writeSkill(home, '.codex/plugins/cache/zonease-skills/zonease/6.5.0/skills/project', ['---', 'name: project', '---'].join('\n'));
+        writeSkill(home, '.codex/skills/project', ['---', 'name: project', '---'].join('\n'));
+
+        const names = discoverCodexSkills({ homeDir: home, includePluginCache: true }).map(s => s.name);
+
+        // Same skill name in two plugins and a local skill: all three stay.
+        expect(names.sort()).toEqual(['project', 'wfs:project', 'zonease:project']);
     });
 
     it('cuts long descriptions to one short line', () => {

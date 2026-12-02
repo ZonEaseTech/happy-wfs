@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 
 export interface CodexSkillMetadata {
     name: string;
@@ -61,6 +61,15 @@ function parseFrontMatter(content: string): { name?: string; description?: strin
 
 function deriveSkillName(skillFilePath: string): string {
     return basename(dirname(skillFilePath));
+}
+
+// Codex names a plugin's skills after the plugin (`wfs:mockup`, triggered with
+// `$wfs:mockup`). The cache is laid out as
+// <marketplace>/<plugin>/<version>/skills/<skill>/SKILL.md, so the plugin is
+// the directory two above `skills`.
+function pluginNamespace(cacheRoot: string, skillFilePath: string): string | undefined {
+    const segments = relative(cacheRoot, skillFilePath).split(sep);
+    return segments[segments.lastIndexOf('skills') - 2];
 }
 
 function collectSkillFiles(root: string, maxDepth: number, maxFiles: number): string[] {
@@ -142,8 +151,10 @@ export function discoverCodexSkills(options: DiscoverCodexSkillsOptions = {}): C
             }
 
             const frontMatter = parseFrontMatter(content);
-            const name = (frontMatter.name || deriveSkillName(skillFile)).trim();
-            if (!name) continue;
+            const baseName = (frontMatter.name || deriveSkillName(skillFile)).trim();
+            if (!baseName) continue;
+            const namespace = root.source === 'codex-plugin-cache' ? pluginNamespace(root.path, skillFile) : undefined;
+            const name = namespace ? `${namespace}:${baseName}` : baseName;
             const key = name.toLowerCase();
             if (seen.has(key)) continue;
             seen.add(key);
