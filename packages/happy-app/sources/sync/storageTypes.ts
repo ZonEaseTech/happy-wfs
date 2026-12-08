@@ -73,6 +73,12 @@ export const MetadataSchema = z.object({
     // larger sorts first. Unset means never dragged, which falls back to
     // createdAt — see utils/sidebarOrder.ts. Same sync path as the marks above.
     sidebarOrder: z.number().optional(),
+    // "Session outputs" panel edits, keyed by output key: a title the user
+    // typed, or hidden from the list. Synced like sidebarOrder.
+    outputOverrides: z.record(z.string(), z.object({
+        title: z.string().optional(),
+        hidden: z.boolean().optional(),
+    })).optional(),
     autoReviewGuard: z.object({
         enabled: z.boolean(),
         status: z.enum(['idle', 'waiting', 'reviewing', 'needs_follow_up', 'passed', 'uncertain']).optional(),

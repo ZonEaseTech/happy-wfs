@@ -2,6 +2,11 @@ import * as React from 'react';
 import { storage, useSessionMessages } from '@/sync/storage';
 import { sync } from '@/sync/sync';
 
+// Server maximum for one page (v3 messages route). Scrolling keeps its small
+// pages; pulling the whole history in 50-message steps meant one sequential
+// round trip per 50 messages, which is what made the panel slow.
+const BACKFILL_PAGE_SIZE = 500;
+
 /**
  * Pulls the rest of a session's history while the caller is mounted.
  *
@@ -23,7 +28,7 @@ export function useLoadAllSessionMessages(sessionId: string): boolean {
             while (!stopped) {
                 const state = storage.getState().sessionMessages[sessionId];
                 if (!state?.hasMore) return;
-                const result = await sync.fetchOlderMessages(sessionId);
+                const result = await sync.fetchOlderMessages(sessionId, BACKFILL_PAGE_SIZE);
                 if (stopped) return;
                 if (!result) {
                     timer = setTimeout(() => { void step(); }, 3000);

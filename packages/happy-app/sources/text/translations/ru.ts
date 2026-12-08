@@ -1038,6 +1038,13 @@ export const ru: TranslationStructure = {
         empty: 'В этой сессии пока нет ссылок и отчётов',
         versions: ({ count }: { count: number }) => `${count} версий`,
         edits: ({ count }: { count: number }) => `${count} правок`,
+        open: 'Открыть',
+        copyLink: 'Копировать ссылку',
+        copyPath: 'Копировать путь',
+        renameHint: 'Оставьте пустым, чтобы вернуть автоматическое название.',
+        remove: 'Убрать из списка',
+        removeTitle: 'Убрать из списка?',
+        removeMessage: ({ title }: { title: string }) => `«${title}» больше не будет в списке. Сама страница или файл не удаляются.`,
     },
 
     sessionInfo: {

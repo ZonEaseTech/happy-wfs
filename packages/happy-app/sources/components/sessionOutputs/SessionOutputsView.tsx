@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Modal as RNModal, Pressable, ScrollView, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
@@ -14,6 +15,11 @@ import { useSessionOutputTitles } from '@/hooks/useSessionOutputTitles';
 import { useLoadAllSessionMessages } from '@/hooks/useLoadAllSessionMessages';
 import { useSession, useSessionMessages } from '@/sync/storage';
 import { t } from '@/text';
+import { Modal } from '@/modal';
+import { ActionMenuModal } from '@/components/ActionMenuModal';
+import type { ActionMenuItem } from '@/components/ActionMenu';
+import { showCopiedToast } from '@/components/Toast';
+import { saveSessionOutputOverride } from '@/sync/sessionOutputOverrides';
 import { collectSessionOutputs, type SessionOutput, type SessionOutputKind } from './collectSessionOutputs';
 
 type Filter = 'all' | SessionOutputKind;
@@ -73,11 +79,28 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
     const loadingOlder = useLoadAllSessionMessages(sessionId);
     const cwd = session?.metadata?.path ?? null;
     const machineId = session?.metadata?.machineId ?? null;
-    const outputs = React.useMemo(
+    const collected = React.useMemo(
         () => collectSessionOutputs(messages, { cwd, homeDir: session?.metadata?.homeDir ?? null }),
         [messages, cwd, session?.metadata?.homeDir],
     );
+    // Renames and removals the user made (synced in session metadata).
+    // `pending` shows a change right away while the save is in flight, so a
+    // slow round trip doesn't look like the rename didn't take.
+    const [pending, setPending] = React.useState<Record<string, { title?: string; hidden?: boolean }>>({});
+    const saved = session?.metadata?.outputOverrides;
+    const overrides = React.useMemo(() => {
+        const merged: Record<string, { title?: string; hidden?: boolean }> = { ...saved };
+        for (const [key, change] of Object.entries(pending)) merged[key] = { ...merged[key], ...change };
+        return merged;
+    }, [saved, pending]);
+    const outputs = React.useMemo(
+        () => collected.filter((output) => !overrides?.[output.key]?.hidden),
+        [collected, overrides],
+    );
     const titles = useSessionOutputTitles(machineId, outputs);
+    const titleOf = React.useCallback((output: SessionOutput) => (
+        overrides?.[output.key]?.title ?? output.label ?? titles.get(output.key) ?? fallbackTitle(output)
+    ), [overrides, titles]);
     const [filter, setFilter] = React.useState<Filter>('all');
 
     const counts = React.useMemo(() => ({
@@ -112,6 +135,59 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
         setTimeout(() => requestChatJump(sessionId, output.firstMessageId), 350);
     }, [embedded, router, sessionId]);
 
+    // Right-click (web) / long-press menu for one row.
+    const [menu, setMenu] = React.useState<{ output: SessionOutput; x?: number; y?: number } | null>(null);
+    const closeMenu = React.useCallback(() => setMenu(null), []);
+    const save = React.useCallback(async (output: SessionOutput, change: { title?: string; hidden?: boolean }) => {
+        setPending((prev) => ({ ...prev, [output.key]: change }));
+        try {
+            await saveSessionOutputOverride(sessionId, output.key, change);
+        } catch (error) {
+            Modal.alert(t('common.error'), error instanceof Error ? error.message : String(error));
+        }
+        setPending((prev) => {
+            if (prev[output.key] !== change) return prev;
+            const { [output.key]: _done, ...rest } = prev;
+            return rest;
+        });
+    }, [sessionId]);
+    const rename = React.useCallback(async (output: SessionOutput) => {
+        const value = await Modal.prompt(t('common.rename'), t('sessionOutputs.renameHint'), {
+            defaultValue: titleOf(output),
+            confirmText: t('common.save'),
+            cancelText: t('common.cancel'),
+        });
+        if (value === null) return;
+        await save(output, { title: value.trim() || undefined });
+    }, [save, titleOf]);
+    const remove = React.useCallback(async (output: SessionOutput) => {
+        const confirmed = await Modal.confirm(t('sessionOutputs.removeTitle'), t('sessionOutputs.removeMessage', { title: titleOf(output) }), {
+            confirmText: t('sessionOutputs.remove'),
+            destructive: true,
+        });
+        if (confirmed) await save(output, { hidden: true });
+    }, [save, titleOf]);
+    const menuItems = React.useMemo<ActionMenuItem[]>(() => {
+        if (!menu) return [];
+        const { output } = menu;
+        const target = output.url ?? output.filePath;
+        const items: ActionMenuItem[] = [
+            { label: t('sessionOutputs.open'), onPress: () => { closeMenu(); open(output); } },
+            { label: t('sessionOutputs.locate'), onPress: () => { closeMenu(); locate(output); } },
+        ];
+        if (target) {
+            items.push({
+                label: output.url ? t('sessionOutputs.copyLink') : t('sessionOutputs.copyPath'),
+                onPress: () => { closeMenu(); void Clipboard.setStringAsync(target).then(showCopiedToast); },
+            });
+        }
+        items.push(
+            { label: t('common.rename'), onPress: () => { closeMenu(); void rename(output); } },
+            { label: t('sessionOutputs.remove'), destructive: true, onPress: () => { closeMenu(); void remove(output); } },
+        );
+        return items;
+    }, [menu, closeMenu, open, locate, rename, remove]);
+
     const filters: Array<{ key: Filter; label: string }> = [
         { key: 'all', label: `${t('sessionOutputs.all')} ${counts.all}` },
         { key: 'prototype', label: `${t('sessionOutputs.prototypes')} ${counts.prototype}` },
@@ -128,7 +204,7 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
             </View>
 
             {visible.map((output) => {
-                const title = output.label ?? titles.get(output.key) ?? fallbackTitle(output);
+                const title = titleOf(output);
                 const badge = output.count >= 2
                     ? (output.kind === 'file' ? t('sessionOutputs.edits', { count: output.count }) : t('sessionOutputs.versions', { count: output.count }))
                     : null;
@@ -136,6 +212,12 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
                     <Pressable
                         key={output.key}
                         onPress={() => open(output)}
+                        onLongPress={() => setMenu({ output })}
+                        // @ts-expect-error web-only DOM prop forwarded by RN-web
+                        onContextMenu={(e: any) => {
+                            e?.preventDefault?.();
+                            setMenu({ output, x: e?.clientX, y: e?.clientY });
+                        }}
                         style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.colors.surfacePressed }]}
                         accessibilityRole="link"
                     >
@@ -162,6 +244,40 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
                     </Pressable>
                 );
             })}
+
+            <ActionMenuModal
+                visible={!!menu && !(Platform.OS === 'web' && typeof menu.x === 'number')}
+                items={menuItems}
+                onClose={closeMenu}
+            />
+            {menu && Platform.OS === 'web' && typeof menu.x === 'number' && typeof menu.y === 'number' ? (
+                <RNModal transparent visible animationType="none" onRequestClose={closeMenu}>
+                    <Pressable
+                        onPress={closeMenu}
+                        // @ts-expect-error web-only DOM prop forwarded by RN-web
+                        onContextMenu={(e: any) => { e?.preventDefault?.(); closeMenu(); }}
+                        style={{ flex: 1 }}
+                    >
+                        <View
+                            onStartShouldSetResponder={() => true}
+                            style={[styles.popover, {
+                                left: Math.min(menu.x + 2, window.innerWidth - 200),
+                                top: Math.min(menu.y + 2, window.innerHeight - 40 * menuItems.length - 16),
+                            }]}
+                        >
+                            {menuItems.map((item) => (
+                                <Pressable
+                                    key={item.label}
+                                    onPress={item.onPress}
+                                    style={({ pressed, hovered }: any) => [styles.popoverItem, (hovered || pressed) && { backgroundColor: theme.colors.surfacePressed }]}
+                                >
+                                    <Text style={[styles.popoverText, item.destructive && { color: theme.colors.textDestructive }]}>{item.label}</Text>
+                                </Pressable>
+                            ))}
+                        </View>
+                    </Pressable>
+                </RNModal>
+            ) : null}
 
             {loadingOlder ? (
                 <View style={styles.footer}>
@@ -246,6 +362,29 @@ const stylesheet = StyleSheet.create((theme) => ({
     locate: {
         fontSize: 12,
         color: theme.colors.textLink,
+        ...Typography.default(),
+    },
+    popover: {
+        position: 'absolute',
+        minWidth: 180,
+        backgroundColor: theme.colors.surface,
+        borderRadius: 8,
+        paddingVertical: 4,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.18,
+        shadowRadius: 12,
+        elevation: 12,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: theme.colors.divider,
+    },
+    popoverItem: {
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+    },
+    popoverText: {
+        fontSize: 13,
+        color: theme.colors.text,
         ...Typography.default(),
     },
     footer: {

@@ -1175,6 +1175,13 @@ export const pl: TranslationStructure = {
         empty: 'W tej sesji nie ma jeszcze linków ani raportów',
         versions: ({ count }: { count: number }) => `${count} wersji`,
         edits: ({ count }: { count: number }) => `${count} zmian`,
+        open: 'Otwórz',
+        copyLink: 'Kopiuj link',
+        copyPath: 'Kopiuj ścieżkę',
+        renameHint: 'Zostaw puste, aby użyć automatycznego tytułu.',
+        remove: 'Usuń z listy',
+        removeTitle: 'Usunąć z listy?',
+        removeMessage: ({ title }: { title: string }) => `„${title}” zniknie z listy. Sama strona ani plik nie zostaną usunięte.`,
     },
 
     sessionInfo: {

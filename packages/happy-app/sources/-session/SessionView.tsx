@@ -600,7 +600,7 @@ export const SessionView = React.memo((props: { id: string }) => {
                                     }}
                                 >
                                     <Ionicons
-                                        name="documents-outline"
+                                        name="folder-open-outline"
                                         size={21}
                                         color={rightPanelType === 'outputs' ? theme.colors.button.primary.background : theme.colors.header.tint}
                                     />

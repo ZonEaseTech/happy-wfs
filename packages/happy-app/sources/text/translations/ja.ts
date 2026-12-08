@@ -1195,6 +1195,13 @@ export const ja: TranslationStructure = {
         empty: 'このセッションにはまだリンクやレポートがありません',
         versions: ({ count }: { count: number }) => `${count}版`,
         edits: ({ count }: { count: number }) => `${count}回編集`,
+        open: '開く',
+        copyLink: 'リンクをコピー',
+        copyPath: 'パスをコピー',
+        renameHint: '空欄にすると自動のタイトルに戻ります。',
+        remove: 'リストから外す',
+        removeTitle: 'リストから外しますか？',
+        removeMessage: ({ title }: { title: string }) => `「${title}」はリストに表示されなくなります。ページやファイル自体は削除されません。`,
     },
 
     sessionInfo: {

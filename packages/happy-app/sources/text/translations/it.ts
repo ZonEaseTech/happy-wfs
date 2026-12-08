@@ -1193,6 +1193,13 @@ export const it: TranslationStructure = {
         empty: 'Nessun link o report in questa sessione',
         versions: ({ count }: { count: number }) => `${count} versioni`,
         edits: ({ count }: { count: number }) => `${count} modifiche`,
+        open: 'Apri',
+        copyLink: 'Copia link',
+        copyPath: 'Copia percorso',
+        renameHint: 'Lascia vuoto per usare il titolo automatico.',
+        remove: 'Rimuovi dall\'elenco',
+        removeTitle: 'Rimuovere dall\'elenco?',
+        removeMessage: ({ title }: { title: string }) => `«${title}» non comparirà più nell\'elenco. La pagina o il file non vengono eliminati.`,
     },
 
     sessionInfo: {

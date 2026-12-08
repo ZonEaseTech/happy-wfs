@@ -2899,19 +2899,19 @@ ${devices.map((device) => `- "${device.name}" (id: ${device.id})`).join('\n')}
      *  the background backfill can tell "done" from "retry later".
      *  Scrolling to the top and the background backfill both land here, so
      *  concurrent calls share one request instead of fetching the same page. */
-    fetchOlderMessages = (sessionId: string): Promise<{ hasMore: boolean; loaded: number } | null> => {
+    fetchOlderMessages = (sessionId: string, limit: number = Sync.INITIAL_MESSAGES_LIMIT): Promise<{ hasMore: boolean; loaded: number } | null> => {
         const inFlight = this.olderMessageFetches.get(sessionId);
         if (inFlight) {
             return inFlight;
         }
-        const request = this.fetchOlderMessagesPage(sessionId).finally(() => {
+        const request = this.fetchOlderMessagesPage(sessionId, limit).finally(() => {
             this.olderMessageFetches.delete(sessionId);
         });
         this.olderMessageFetches.set(sessionId, request);
         return request;
     }
 
-    private fetchOlderMessagesPage = async (sessionId: string): Promise<{ hasMore: boolean; loaded: number } | null> => {
+    private fetchOlderMessagesPage = async (sessionId: string, limit: number): Promise<{ hasMore: boolean; loaded: number } | null> => {
         const sessionState = storage.getState().sessionMessages[sessionId];
         if (!sessionState || !sessionState.hasMore || sessionState.oldestSeq === null) {
             return null;
@@ -2926,7 +2926,7 @@ ${devices.map((device) => `- "${device.name}" (id: ${device.id})`).join('\n')}
             const before = sessionState.oldestSeq;
             const API_ENDPOINT = getServerUrl();
             const response = await fetch(
-                `${API_ENDPOINT}/v3/sessions/${sessionId}/messages?before_seq=${before}&limit=${Sync.INITIAL_MESSAGES_LIMIT}`,
+                `${API_ENDPOINT}/v3/sessions/${sessionId}/messages?before_seq=${before}&limit=${limit}`,
                 {
                     headers: {
                         'Authorization': `Bearer ${this.credentials.token}`

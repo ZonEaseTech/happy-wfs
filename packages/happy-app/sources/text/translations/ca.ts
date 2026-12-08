@@ -1163,6 +1163,13 @@ export const ca: TranslationStructure = {
         empty: 'Encara no hi ha enllaços ni informes en aquesta sessió',
         versions: ({ count }: { count: number }) => `${count} versions`,
         edits: ({ count }: { count: number }) => `${count} canvis`,
+        open: 'Obre',
+        copyLink: 'Copia l\'enllaç',
+        copyPath: 'Copia el camí',
+        renameHint: 'Deixa-ho buit per fer servir el títol automàtic.',
+        remove: 'Treu de la llista',
+        removeTitle: 'Vols treure-ho de la llista?',
+        removeMessage: ({ title }: { title: string }) => `«${title}» deixarà de sortir a la llista. La pàgina o el fitxer no s\'esborren.`,
     },
 
     sessionInfo: {

@@ -1163,6 +1163,13 @@ export const es: TranslationStructure = {
         empty: 'Aún no hay enlaces ni informes en esta sesión',
         versions: ({ count }: { count: number }) => `${count} versiones`,
         edits: ({ count }: { count: number }) => `${count} cambios`,
+        open: 'Abrir',
+        copyLink: 'Copiar enlace',
+        copyPath: 'Copiar ruta',
+        renameHint: 'Déjalo vacío para usar el título automático.',
+        remove: 'Quitar de la lista',
+        removeTitle: '¿Quitar de la lista?',
+        removeMessage: ({ title }: { title: string }) => `«${title}» dejará de aparecer en la lista. La página o el archivo no se eliminan.`,
     },
 
     sessionInfo: {

@@ -1180,6 +1180,13 @@ export const en: TranslationStructure = {
         empty: 'No links or reports in this session yet',
         versions: ({ count }: { count: number }) => `${count} versions`,
         edits: ({ count }: { count: number }) => `${count} edits`,
+        open: 'Open',
+        copyLink: 'Copy link',
+        copyPath: 'Copy path',
+        renameHint: 'Leave empty to use the automatic title.',
+        remove: 'Remove from list',
+        removeTitle: 'Remove from list?',
+        removeMessage: ({ title }: { title: string }) => `"${title}" will no longer be listed. The page or file itself is not deleted.`,
     },
 
     sessionInfo: {

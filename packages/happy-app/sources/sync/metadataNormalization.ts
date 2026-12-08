@@ -22,6 +22,7 @@ export const SESSION_METADATA_WRITE_KEYS = [
     'awaitingClosure',
     'reviewPending',
     'sidebarOrder',
+    'outputOverrides',
     'autoReviewGuard',
     'machineId',
     'claudeSessionId',

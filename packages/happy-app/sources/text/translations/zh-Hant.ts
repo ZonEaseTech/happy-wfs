@@ -1165,6 +1165,13 @@ export const zhHant: TranslationStructure = {
         empty: '這個會話裡還沒有連結或報告',
         versions: ({ count }: { count: number }) => `${count}版`,
         edits: ({ count }: { count: number }) => `${count}次改動`,
+        open: '開啟',
+        copyLink: '複製連結',
+        copyPath: '複製路徑',
+        renameHint: '留空則恢復自動標題。',
+        remove: '從列表移除',
+        removeTitle: '從列表移除？',
+        removeMessage: ({ title }: { title: string }) => `「${title}」將不再顯示在列表裡。頁面或檔案本身不會被刪除。`,
     },
 
     sessionInfo: {

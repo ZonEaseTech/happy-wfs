@@ -1165,6 +1165,13 @@ export const zhHans: TranslationStructure = {
         empty: '这个会话里还没有链接或报告',
         versions: ({ count }: { count: number }) => `${count}版`,
         edits: ({ count }: { count: number }) => `${count}次改动`,
+        open: '打开',
+        copyLink: '复制链接',
+        copyPath: '复制路径',
+        renameHint: '留空则恢复自动标题。',
+        remove: '从列表移除',
+        removeTitle: '从列表移除？',
+        removeMessage: ({ title }: { title: string }) => `「${title}」将不再显示在列表里。页面或文件本身不会被删除。`,
     },
 
     sessionInfo: {
