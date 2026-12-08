@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": 90,
+      "date": "2026-12-08",
+      "summary": "Entries in the session outputs list can now be renamed or removed, and the list fills in faster.",
+      "changes": [
+        "Session outputs: right-click an entry on a computer, or long-press it on a phone, to open it, jump to it in the chat, copy its link or path, rename it, or remove it from the list. Renames and removals are kept with the session, so every device shows the same list. Removing an entry only hides it here; the page or file itself is not deleted. Clearing a name brings back the automatic title.",
+        "Session outputs: opening the list on a long session now loads earlier messages in far fewer, larger requests, so entries from the start of the conversation appear much sooner.",
+        "The header button now shows a folder, instead of an icon that looked like \"copy\"."
+      ],
+      "rawMarkdown": "## Version 90 - 2026-12-08\n\n\nEntries in the session outputs list can now be renamed or removed, and the list fills in faster.\n\n- Session outputs: right-click an entry on a computer, or long-press it on a phone, to open it, jump to it in the chat, copy its link or path, rename it, or remove it from the list. Renames and removals are kept with the session, so every device shows the same list. Removing an entry only hides it here; the page or file itself is not deleted. Clearing a name brings back the automatic title.\n- Session outputs: opening the list on a long session now loads earlier messages in far fewer, larger requests, so entries from the start of the conversation appear much sooner.\n- The header button now shows a folder, instead of an icon that looked like \"copy\"."
+    },
+    {
       "version": 89,
       "date": "2026-12-08",
       "summary": "Sessions now have a list of everything the AI produced in them: prototypes, reports and links, each with its title.",
@@ -924,5 +935,5 @@
       "rawMarkdown": "## Version 1 - 2025-05-12\n\n\nWelcome to Happy - your secure, encrypted mobile companion for Claude Code. This inaugural release establishes the foundation for private, powerful AI interactions on the go.\n\n- Implemented end-to-end encrypted session management ensuring complete privacy\n- Integrated intelligent voice assistant with natural conversation capabilities\n- Added experimental file manager with syntax highlighting and tree navigation\n- Built seamless real-time synchronization across all your devices\n- Established native support for iOS, Android, and responsive web interfaces"
     }
   ],
-  "latestVersion": 89
+  "latestVersion": 90
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## Version 90 - 2026-12-08
+
+Entries in the session outputs list can now be renamed or removed, and the list fills in faster.
+
+- Session outputs: right-click an entry on a computer, or long-press it on a phone, to open it, jump to it in the chat, copy its link or path, rename it, or remove it from the list. Renames and removals are kept with the session, so every device shows the same list. Removing an entry only hides it here; the page or file itself is not deleted. Clearing a name brings back the automatic title.
+- Session outputs: opening the list on a long session now loads earlier messages in far fewer, larger requests, so entries from the start of the conversation appear much sooner.
+- The header button now shows a folder, instead of an icon that looked like "copy".
+
 ## Version 89 - 2026-12-08
 
 Sessions now have a list of everything the AI produced in them: prototypes, reports and links, each with its title.
