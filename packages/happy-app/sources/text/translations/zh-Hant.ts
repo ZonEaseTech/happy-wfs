@@ -1154,6 +1154,19 @@ export const zhHant: TranslationStructure = {
         advancedFeatureFooter: "這是一個進階功能。只有在您知道自己在做什麼時才更改伺服器。更改伺服器後您需要重新登入。"
     },
 
+    sessionOutputs: {
+        title: '本會話產出',
+        all: '全部',
+        prototypes: '原型',
+        files: '檔案',
+        links: '連結',
+        locate: '定位',
+        loadingOlder: '正在載入更早的訊息…',
+        empty: '這個會話裡還沒有連結或報告',
+        versions: ({ count }: { count: number }) => `${count}版`,
+        edits: ({ count }: { count: number }) => `${count}次改動`,
+    },
+
     sessionInfo: {
         // Used by Session Info screen (app/(app)/session/[id]/info.tsx)
         killSession: '終止工作階段',

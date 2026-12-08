@@ -123,6 +123,14 @@ export default function RootLayout() {
                 }}
             />
             <Stack.Screen
+                name="session/[id]/outputs"
+                options={{
+                    headerShown: true,
+                    headerTitle: t('sessionOutputs.title'),
+                    headerBackTitle: t('common.back'),
+                }}
+            />
+            <Stack.Screen
                 name="session/[id]/commits"
                 options={{
                     headerShown: true,

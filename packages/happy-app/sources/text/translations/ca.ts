@@ -1152,6 +1152,19 @@ export const ca: TranslationStructure = {
         advancedFeatureFooter: 'Aquesta és una funció avançada. Només canvia el servidor si saps el que fas. Hauràs de tancar la sessió i tornar-la a iniciar després de canviar els servidors.'
     },
 
+    sessionOutputs: {
+        title: 'Resultats de la sessió',
+        all: 'Tot',
+        prototypes: 'Prototips',
+        files: 'Fitxers',
+        links: 'Enllaços',
+        locate: 'Localitza',
+        loadingOlder: 'Carregant missatges anteriors…',
+        empty: 'Encara no hi ha enllaços ni informes en aquesta sessió',
+        versions: ({ count }: { count: number }) => `${count} versions`,
+        edits: ({ count }: { count: number }) => `${count} canvis`,
+    },
+
     sessionInfo: {
         // Used by Session Info screen (app/(app)/session/[id]/info.tsx)
         killSession: 'Finalitza la sessió',

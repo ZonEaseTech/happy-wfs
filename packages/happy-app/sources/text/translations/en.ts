@@ -1169,6 +1169,19 @@ export const en: TranslationStructure = {
         advancedFeatureFooter: "This is an advanced feature. Only change the server if you know what you're doing. You will need to log out and log in again after changing servers."
     },
 
+    sessionOutputs: {
+        title: 'Session outputs',
+        all: 'All',
+        prototypes: 'Prototypes',
+        files: 'Files',
+        links: 'Links',
+        locate: 'Locate',
+        loadingOlder: 'Loading earlier messages…',
+        empty: 'No links or reports in this session yet',
+        versions: ({ count }: { count: number }) => `${count} versions`,
+        edits: ({ count }: { count: number }) => `${count} edits`,
+    },
+
     sessionInfo: {
         // Used by Session Info screen (app/(app)/session/[id]/info.tsx)
         killSession: 'Kill Session',

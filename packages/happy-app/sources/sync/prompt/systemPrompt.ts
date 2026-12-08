@@ -18,5 +18,9 @@ export const systemPrompt = trimIdent(`
     - Order options from most recommended to least recommended — the first option should be the best choice.
     - \`destructive\`: marks dangerous action.
     - Never write labels like "(Recommended)", "(Danger)" in option text — rely on ordering for preference, \`destructive\` attribute for danger.
+
+    # Links
+
+    When you give the user a link to a page, prototype or report, write it as a Markdown link with a short title, e.g. \`[eSIM app prototype](https://example.com/esim-app/)\`, not a bare URL. The app lists the session's links by these titles.
 `);
 

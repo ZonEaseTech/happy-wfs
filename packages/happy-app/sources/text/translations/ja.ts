@@ -1184,6 +1184,19 @@ export const ja: TranslationStructure = {
         advancedFeatureFooter: "これは高度な機能です。何をしているか理解している場合のみサーバーを変更してください。サーバー変更後は再度ログインが必要です。"
     },
 
+    sessionOutputs: {
+        title: 'このセッションの成果物',
+        all: 'すべて',
+        prototypes: 'プロトタイプ',
+        files: 'ファイル',
+        links: 'リンク',
+        locate: '移動',
+        loadingOlder: '以前のメッセージを読み込み中…',
+        empty: 'このセッションにはまだリンクやレポートがありません',
+        versions: ({ count }: { count: number }) => `${count}版`,
+        edits: ({ count }: { count: number }) => `${count}回編集`,
+    },
+
     sessionInfo: {
         // Used by Session Info screen (app/(app)/session/[id]/info.tsx)
         killSession: 'セッションを終了',

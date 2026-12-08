@@ -1027,6 +1027,19 @@ export const ru: TranslationStructure = {
         advancedFeatureFooter: 'Это расширенная функция. Изменяйте сервер только если знаете, что делаете. Вам нужно будет выйти и войти снова после изменения серверов.'
     },
 
+    sessionOutputs: {
+        title: 'Результаты сессии',
+        all: 'Все',
+        prototypes: 'Прототипы',
+        files: 'Файлы',
+        links: 'Ссылки',
+        locate: 'Найти',
+        loadingOlder: 'Загрузка ранних сообщений…',
+        empty: 'В этой сессии пока нет ссылок и отчётов',
+        versions: ({ count }: { count: number }) => `${count} версий`,
+        edits: ({ count }: { count: number }) => `${count} правок`,
+    },
+
     sessionInfo: {
         // Used by Session Info screen (app/(app)/session/[id]/info.tsx)
         killSession: 'Завершить сессию',

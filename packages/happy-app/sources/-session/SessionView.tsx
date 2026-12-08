@@ -580,6 +580,32 @@ export const SessionView = React.memo((props: { id: string }) => {
                                     </Pressable>
                                 )}
                                 <Pressable
+                                    {...webTooltip(t('sessionOutputs.title'))}
+                                    onPress={() => {
+                                        if (isDesktopPanelMode) {
+                                            setRightPanelType(prev => (prev === 'outputs' ? null : 'outputs'));
+                                        } else {
+                                            router.push(`/session/${sessionId}/outputs`);
+                                        }
+                                    }}
+                                    hitSlop={15}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t('sessionOutputs.title')}
+                                    style={{
+                                        width: 38,
+                                        height: 38,
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        marginRight: 2,
+                                    }}
+                                >
+                                    <Ionicons
+                                        name="documents-outline"
+                                        size={21}
+                                        color={rightPanelType === 'outputs' ? theme.colors.button.primary.background : theme.colors.header.tint}
+                                    />
+                                </Pressable>
+                                <Pressable
                                     {...webTooltip(t('devices.selectDevice'))}
                                     onPress={handleOpenDevicePicker}
                                     hitSlop={15}

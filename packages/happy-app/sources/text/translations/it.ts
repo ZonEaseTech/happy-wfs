@@ -1182,6 +1182,19 @@ export const it: TranslationStructure = {
         advancedFeatureFooter: 'Questa è una funzionalità avanzata. Cambia il server solo se sai cosa stai facendo. Dovrai disconnetterti e accedere di nuovo dopo aver cambiato server.'
     },
 
+    sessionOutputs: {
+        title: 'Risultati della sessione',
+        all: 'Tutto',
+        prototypes: 'Prototipi',
+        files: 'File',
+        links: 'Link',
+        locate: 'Trova',
+        loadingOlder: 'Caricamento dei messaggi precedenti…',
+        empty: 'Nessun link o report in questa sessione',
+        versions: ({ count }: { count: number }) => `${count} versioni`,
+        edits: ({ count }: { count: number }) => `${count} modifiche`,
+    },
+
     sessionInfo: {
         // Used by Session Info screen (app/(app)/session/[id]/info.tsx)
         killSession: 'Termina sessione',

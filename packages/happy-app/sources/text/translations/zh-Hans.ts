@@ -1154,6 +1154,19 @@ export const zhHans: TranslationStructure = {
         advancedFeatureFooter: "这是一个高级功能。只有在您知道自己在做什么时才更改服务器。更改服务器后您需要重新登录。"
     },
 
+    sessionOutputs: {
+        title: '本会话产出',
+        all: '全部',
+        prototypes: '原型',
+        files: '文件',
+        links: '链接',
+        locate: '定位',
+        loadingOlder: '正在加载更早的消息…',
+        empty: '这个会话里还没有链接或报告',
+        versions: ({ count }: { count: number }) => `${count}版`,
+        edits: ({ count }: { count: number }) => `${count}次改动`,
+    },
+
     sessionInfo: {
         // Used by Session Info screen (app/(app)/session/[id]/info.tsx)
         killSession: '终止会话',

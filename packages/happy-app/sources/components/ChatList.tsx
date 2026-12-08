@@ -13,6 +13,7 @@ import { Message } from '@/sync/typesMessage';
 import { buildRailEntries, ChatMessageRail, RAIL_SUPPORTED, RAIL_WIDTH } from '@/components/ChatMessageRail';
 import { layout } from './layout';
 import { createScrollButtonVisibilityController } from './scrollButtonVisibilityController';
+import { subscribeChatJump } from './chatJumpStore';
 
 const LOCAL_COMMAND_STDOUT_PATTERN = /^<local-command-stdout>[\s\S]*<\/local-command-stdout>$/;
 
@@ -140,6 +141,12 @@ const ChatListInternal = React.memo((props: {
             // handled by onScrollToIndexFailed
         }
     }, []);
+    // Jumps requested from outside the list (session outputs "locate").
+    React.useEffect(() => subscribeChatJump((request) => {
+        if (request.sessionId !== props.sessionId) return;
+        const index = visibleMessagesRef.current.findIndex((message) => message.id === request.messageId);
+        if (index >= 0) handleRailSelect(index);
+    }), [props.sessionId, handleRailSelect]);
     const handleScrollToIndexFailed = useCallback((info: { index: number; averageItemLength: number }) => {
         flatListRef.current?.scrollToOffset({
             offset: Math.max(0, info.averageItemLength * info.index),
