@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": 89,
+      "date": "2026-12-08",
+      "summary": "Sessions now have a list of everything the AI produced in them: prototypes, reports and links, each with its title.",
+      "changes": [
+        "Sessions: a new header button opens \"Session outputs\", listing every preview page, document and link the AI produced in this session, newest first. On a computer it opens in the right-hand panel; on a phone as its own page. Tap an entry to open it, or \"Locate\" to scroll the chat to where it first appeared. A link posted several times with ?v=1, ?v=2… is one entry marked with its version count.",
+        "Titles come from the page or document itself, read on the session's device; when the device is offline the path is shown instead. Opening the list loads the session's earlier messages so nothing from the start is missed.",
+        "The AI is now asked to write links as titled Markdown links, so new links carry a readable name."
+      ],
+      "rawMarkdown": "## Version 89 - 2026-12-08\n\n\nSessions now have a list of everything the AI produced in them: prototypes, reports and links, each with its title.\n\n- Sessions: a new header button opens \"Session outputs\", listing every preview page, document and link the AI produced in this session, newest first. On a computer it opens in the right-hand panel; on a phone as its own page. Tap an entry to open it, or \"Locate\" to scroll the chat to where it first appeared. A link posted several times with ?v=1, ?v=2… is one entry marked with its version count.\n- Titles come from the page or document itself, read on the session's device; when the device is offline the path is shown instead. Opening the list loads the session's earlier messages so nothing from the start is missed.\n- The AI is now asked to write links as titled Markdown links, so new links carry a readable name."
+    },
+    {
       "version": 88,
       "date": "2026-11-23",
       "summary": "The new session screen now offers the skills from the device's newest session.",
@@ -913,5 +924,5 @@
       "rawMarkdown": "## Version 1 - 2025-05-12\n\n\nWelcome to Happy - your secure, encrypted mobile companion for Claude Code. This inaugural release establishes the foundation for private, powerful AI interactions on the go.\n\n- Implemented end-to-end encrypted session management ensuring complete privacy\n- Integrated intelligent voice assistant with natural conversation capabilities\n- Added experimental file manager with syntax highlighting and tree navigation\n- Built seamless real-time synchronization across all your devices\n- Established native support for iOS, Android, and responsive web interfaces"
     }
   ],
-  "latestVersion": 88
+  "latestVersion": 89
 }

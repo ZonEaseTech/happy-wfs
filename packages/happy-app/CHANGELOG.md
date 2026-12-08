@@ -1,5 +1,13 @@
 # Changelog
 
+## Version 89 - 2026-12-08
+
+Sessions now have a list of everything the AI produced in them: prototypes, reports and links, each with its title.
+
+- Sessions: a new header button opens "Session outputs", listing every preview page, document and link the AI produced in this session, newest first. On a computer it opens in the right-hand panel; on a phone as its own page. Tap an entry to open it, or "Locate" to scroll the chat to where it first appeared. A link posted several times with ?v=1, ?v=2… is one entry marked with its version count.
+- Titles come from the page or document itself, read on the session's device; when the device is offline the path is shown instead. Opening the list loads the session's earlier messages so nothing from the start is missed.
+- The AI is now asked to write links as titled Markdown links, so new links carry a readable name.
+
 ## Version 88 - 2026-11-23
 
 The new session screen now offers the skills from the device's newest session.
