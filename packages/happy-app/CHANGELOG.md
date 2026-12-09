@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 98 - 2026-12-09
+
+Session outputs lists that came out incomplete are rebuilt.
+
+- Session outputs: a browser tab still running an older version could replace a session's list with a shorter one, so prototypes from later in the conversation went missing. Lists are now rebuilt once and kept where older versions can't change them, and a list saved by a different version is never overwritten.
+- If a tab has been open since before an update, refresh it so it stops using the old list.
+
 ## Version 97 - 2026-12-09
 
 Session outputs lists now get completed even if you move on to another session.
