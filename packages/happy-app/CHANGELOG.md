@@ -1,5 +1,11 @@
 # Changelog
 
+## Version 92 - 2026-12-09
+
+The session outputs list now remembers the tab you picked last.
+
+- Session outputs: the list opens on the tab you chose last time, in any session, until you pick another. Until then it opens on Prototypes. If the remembered tab has nothing in the current session, the list shows Prototypes (or All) instead of an empty page, and keeps your choice for next time. The choice is kept per device.
+
 ## Version 91 - 2026-12-09
 
 The session outputs list now opens on prototypes.
