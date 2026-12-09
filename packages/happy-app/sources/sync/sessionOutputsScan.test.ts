@@ -162,21 +162,12 @@ describe('session outputs scan', () => {
         expect(server.calls.filter((c) => c.fromSeq !== undefined)).toHaveLength(4);
     });
 
-    it('keeps a v1 index (1.3.75/1.3.76) and only redoes the large records', async () => {
+    it('never overwrites an index it cannot read (written by another version)', async () => {
         server.seqs = Array.from({ length: 600 }, (_, i) => i + 1);
-        // A small-records-only scan saved by 1.3.76: complete range, no large links.
-        server.kv = {
-            version: 3,
-            value: JSON.stringify({
-                v: 1, lowSeq: 1, highSeq: 600,
-                entries: [{ key: 'https://x.test/p100', kind: 'link', url: 'https://x.test/p100', urlAt: 100000, label: null, labelAt: -1, firstSeq: 100, firstAt: 100000, lastAt: 100000, versions: ['https://x.test/p100'] }],
-            }),
-        };
+        server.kv = { version: 3, value: JSON.stringify({ v: 9, whatever: true }) };
         const state = await scanToEnd('s7');
-        expect(ranges('small')).toEqual([]);
-        expect(ranges('large')).toEqual([{ fromSeq: 301, toSeq: 601 }, { fromSeq: 1, toSeq: 301 }]);
-        expect(state.entries.map((e) => e.key).sort()).toEqual(['https://x.test/big125', 'https://x.test/big375', 'https://x.test/p100']);
-        expect(JSON.parse(server.kv!.value)).toMatchObject({ v: 2, small: { low: 1, high: 600 }, large: { low: 1, high: 600 } });
+        expect(server.kv).toEqual({ version: 3, value: JSON.stringify({ v: 9, whatever: true }) });
+        expect(state.scanning).toBe(false);
     });
 
     it('on computers, finishes a session left half-scanned in the background', async () => {
@@ -201,18 +192,21 @@ describe('session outputs scan', () => {
 
     it('folds in an index another device saved meanwhile', async () => {
         server.seqs = Array.from({ length: 600 }, (_, i) => i + 1);
-        // Another device already covered the top 300 and found an extra entry.
+        // Another device already covered the top 300 (both passes) and found an extra entry.
         server.kv = {
             version: 7,
             value: JSON.stringify({
-                v: 1, lowSeq: 301, highSeq: 600,
+                v: 2, small: { low: 301, high: 600 }, large: { low: 301, high: 600 },
                 entries: [{ key: 'https://other.test/x', kind: 'link', url: 'https://other.test/x', urlAt: 1, label: null, labelAt: -1, firstSeq: 450, firstAt: 450000, lastAt: 450000, versions: ['https://other.test/x'] }],
             }),
         };
         const state = await scanToEnd('s4');
+        // Only seqs below 301 are scanned here; above that the saved index is trusted.
+        expect(ranges('small')).toEqual([{ fromSeq: 1, toSeq: 301 }]);
+        expect(ranges('large')).toEqual([{ fromSeq: 1, toSeq: 301 }]);
         expect(state.entries.map((e) => e.key).sort()).toEqual([
             'https://other.test/x',
-            'https://x.test/big125', 'https://x.test/big375',
+            'https://x.test/big125',
             'https://x.test/p100', 'https://x.test/p200', 'https://x.test/p300',
         ]);
         expect(JSON.parse(server.kv!.value)).toMatchObject({ small: { low: 1, high: 600 }, large: { low: 1, high: 600 } });

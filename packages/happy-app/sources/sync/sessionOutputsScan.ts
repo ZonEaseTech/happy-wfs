@@ -41,8 +41,6 @@ type StoredIndex = {
     entries: OutputEntry[];
 };
 
-/** v1 indexes: one range, and (from 1.3.76) possibly without the large records. */
-type StoredIndexV1 = { v: 1; lowSeq: number; highSeq: number; entries: OutputEntry[] };
 
 export type SessionOutputsScanState = {
     entries: OutputEntry[];
@@ -52,7 +50,10 @@ export type SessionOutputsScanState = {
     scanning: boolean;
 };
 
-const kvKey = (sessionId: string) => `session-outputs:v1:${sessionId}`;
+// v2 key: indexes under the v1 key were overwritten with partial lists by
+// stale 1.3.76 tabs that couldn't read the newer format, so everything is
+// rebuilt here and old tabs can no longer touch it.
+const kvKey = (sessionId: string) => `session-outputs:v2:${sessionId}`;
 const EMPTY: Range = { low: 1, high: 0 };
 
 type Scan = {
@@ -98,17 +99,12 @@ function collectorFor(sessionId: string): OutputCollector {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function decodeIndex(value: string | null): Promise<StoredIndex | null> {
+/** 'unknown' = a value this version can't read (e.g. written by a newer one). */
+async function decodeIndex(value: string | null): Promise<StoredIndex | null | 'unknown'> {
     if (!value) return null;
-    const decoded = await sync.encryption.decryptRaw(value) as StoredIndex | StoredIndexV1 | null;
-    if (!decoded || !Array.isArray(decoded.entries)) return null;
-    if (decoded.v === 2) return decoded;
-    if (decoded.v === 1) {
-        // Can't tell a full v1 scan from a small-records-only one, so keep
-        // its entries and range for the small pass and redo the large one.
-        return { v: 2, small: { low: decoded.lowSeq, high: decoded.highSeq }, large: { ...EMPTY }, entries: decoded.entries };
-    }
-    return null;
+    const decoded = await sync.encryption.decryptRaw(value) as StoredIndex | null;
+    if (decoded && decoded.v === 2 && Array.isArray(decoded.entries)) return decoded;
+    return 'unknown';
 }
 
 /** Two scanned ranges joined; a gap between them keeps only the newer one. */
@@ -139,6 +135,9 @@ async function save(sessionId: string, scan: Scan, collector: OutputCollector) {
         const conflict = result.errors[0];
         scan.kvVersion = conflict?.version ?? scan.kvVersion;
         const theirs = await decodeIndex(conflict?.value ?? null);
+        // Never overwrite an index this version can't read: it would replace
+        // a complete list with this tab's partial one.
+        if (theirs === 'unknown') return;
         if (theirs) {
             collector.addEntries(theirs.entries);
             scan.ranges = {
@@ -160,21 +159,33 @@ async function run(sessionId: string, scan: Scan): Promise<boolean> {
     // Reopened in this app run: continue from what is already in memory.
     collector.addEntries(scan.state.entries);
 
-    // 1. Saved index — shown at once.
-    while (active() && !scan.state.ready) {
+    // 1. Saved index — shown at once. Read on every run, not only the
+    // first: another device may have extended it since.
+    let loaded = false;
+    while (active() && !loaded) {
         try {
             const item = credentials ? await kvGet(credentials, kvKey(sessionId)) : null;
             const saved = await decodeIndex(item?.value ?? null);
+            if (saved === 'unknown') {
+                // Written by a newer version: show nothing from it and don't write.
+                publish(scan, { ready: true, scanning: false });
+                return true;
+            }
             if (item) scan.kvVersion = item.version;
             if (saved) {
                 collector.addEntries(saved.entries);
-                scan.ranges = { small: saved.small, large: saved.large };
+                scan.ranges = {
+                    small: joinRanges(scan.ranges.small, saved.small),
+                    large: joinRanges(scan.ranges.large, saved.large),
+                };
             }
+            loaded = true;
             publish(scan, { entries: collector.toEntries(), ready: true });
         } catch {
             await sleep(RETRY_DELAY_MS);
         }
     }
+    if (!loaded) return false;
 
     // 2. Newest seq, to know what the index is missing.
     let newestSeq: number | null = null;
