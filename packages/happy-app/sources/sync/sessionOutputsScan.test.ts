@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const server = vi.hoisted(() => ({
     seqs: [] as number[],
     kv: null as { value: string; version: number } | null,
-    calls: [] as Array<{ beforeSeq?: number; afterSeq?: number; limit: number }>,
+    calls: [] as Array<{ fromSeq?: number; toSeq?: number; limit?: number }>,
+    signals: [] as AbortSignal[],
+    hold: false,
 }));
 
 function message(seq: number) {
@@ -28,22 +30,25 @@ vi.mock('@/sync/sync', () => ({
             encryptRaw: async (value: unknown) => JSON.stringify(value),
             decryptRaw: async (value: string) => JSON.parse(value),
         },
-        fetchMessagesForScan: async (_sessionId: string, query: { beforeSeq?: number; afterSeq?: number; limit: number }) => {
-            server.calls.push(query);
-            let pool: number[];
-            if (query.afterSeq !== undefined) {
-                pool = server.seqs.filter((s) => s > query.afterSeq!).sort((a, b) => a - b);
-            } else {
-                pool = server.seqs.filter((s) => query.beforeSeq === undefined || s < query.beforeSeq).sort((a, b) => b - a);
+        // Newest probe (the regular messages route, limit 1).
+        fetchMessagesForScan: async () => {
+            server.calls.push({ limit: 1 });
+            const page = [...server.seqs].sort((a, b) => b - a).slice(0, 1);
+            // Turn-end records (seq % 7 === 0) normalize to nothing but still hold seqs.
+            return { messages: page.filter((s) => s % 7 !== 0).map(message), hasMore: server.seqs.length > 1, minSeq: page[0] ?? null, maxSeq: page[0] ?? null };
+        },
+        fetchMessagesScanRange: async (_sessionId: string, range: { fromSeq: number; toSeq: number }, signal?: AbortSignal) => {
+            server.calls.push({ fromSeq: range.fromSeq, toSeq: range.toSeq });
+            if (signal) server.signals.push(signal);
+            if (server.hold) {
+                // A slow download: resolves only when aborted.
+                await new Promise((resolve) => signal?.addEventListener('abort', resolve));
+                return null;
             }
-            const page = pool.slice(0, query.limit);
-            return {
-                // Turn-end records (seq % 7 === 0) normalize to nothing but still hold seqs.
-                messages: page.filter((s) => s % 7 !== 0 || s % 100 === 0).map(message),
-                hasMore: pool.length > query.limit,
-                minSeq: page.length ? Math.min(...page) : null,
-                maxSeq: page.length ? Math.max(...page) : null,
-            };
+            return server.seqs
+                .filter((s) => s >= range.fromSeq && s < range.toSeq)
+                .filter((s) => s % 7 !== 0 || s % 100 === 0)
+                .map(message);
         },
     },
 }));
@@ -83,6 +88,8 @@ describe('session outputs scan', () => {
         vi.resetModules();
         server.kv = null;
         server.calls = [];
+        server.signals = [];
+        server.hold = false;
     });
 
     it('scans a whole dense history in parallel windows and saves the index', async () => {
@@ -91,8 +98,10 @@ describe('session outputs scan', () => {
         expect(state.entries).toHaveLength(23);
         const saved = JSON.parse(server.kv!.value);
         expect(saved).toMatchObject({ lowSeq: 1, highSeq: 2300 });
-        // newest probe + 2300/500 → 5 backward pages, not one per 50 messages
-        expect(server.calls.filter((c) => c.beforeSeq !== undefined)).toHaveLength(5);
+        // 2300 seqs → 3 ranges of 1000, tiling exactly
+        expect(server.calls.filter((c) => c.fromSeq !== undefined)).toEqual([
+            { fromSeq: 1301, toSeq: 2301 }, { fromSeq: 301, toSeq: 1301 }, { fromSeq: 1, toSeq: 301 },
+        ]);
     });
 
     it('never leaves a hole when seqs have gaps', async () => {
@@ -111,8 +120,7 @@ describe('session outputs scan', () => {
         server.seqs.push(...Array.from({ length: 100 }, (_, i) => 2301 + i)); // adds p2400
         const state = await scanToEnd('s3');
         expect(state.entries).toHaveLength(24);
-        expect(server.calls.some((c) => c.beforeSeq !== undefined)).toBe(false);
-        expect(server.calls.filter((c) => c.afterSeq !== undefined)).toEqual([{ afterSeq: 2300, limit: 500 }]);
+        expect(server.calls.filter((c) => c.fromSeq !== undefined)).toEqual([{ fromSeq: 2301, toSeq: 2401 }]);
         expect(JSON.parse(server.kv!.value)).toMatchObject({ lowSeq: 1, highSeq: 2400 });
     });
 
@@ -122,6 +130,20 @@ describe('session outputs scan', () => {
         const state = await scanToEnd('s5');
         expect(state.entries).toHaveLength(23);
         expect(JSON.parse(server.kv!.value)).toMatchObject({ lowSeq: 1, highSeq: 2303 });
+    });
+
+    it('stops downloading as soon as nobody is listening', async () => {
+        server.seqs = Array.from({ length: 5000 }, (_, i) => i + 1);
+        server.hold = true;
+        const { subscribeSessionOutputs } = await import('./sessionOutputsScan');
+        const unsubscribe = subscribeSessionOutputs('s6', () => {});
+        for (let i = 0; i < 100 && server.signals.length < 4; i++) await new Promise((r) => setTimeout(r, 5));
+        expect(server.signals).toHaveLength(4);
+        expect(server.signals.some((sig) => sig.aborted)).toBe(false);
+        unsubscribe();
+        expect(server.signals.every((sig) => sig.aborted)).toBe(true);
+        await new Promise((r) => setTimeout(r, 20));
+        expect(server.calls.filter((c) => c.fromSeq !== undefined)).toHaveLength(4);
     });
 
     it('folds in an index another device saved meanwhile', async () => {

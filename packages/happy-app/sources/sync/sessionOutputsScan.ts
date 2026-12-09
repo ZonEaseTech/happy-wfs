@@ -15,8 +15,11 @@ import { getSession } from '@/sync/storage';
 import { sync } from '@/sync/sync';
 import { OutputCollector, type OutputEntry } from '@/components/sessionOutputs/collectSessionOutputs';
 
-const PAGE_SIZE = 500; // server maximum per request
-const PARALLEL_PAGES = 4;
+// Each request covers a seq range of this size, minus the large records
+// (file reads, command output) the server leaves out above MAX_BYTES.
+const RANGE_SIZE = 1000;
+const MAX_BYTES = 32 * 1024;
+const PARALLEL_RANGES = 4;
 const RETRY_DELAY_MS = 3000;
 
 type StoredIndex = {
@@ -44,6 +47,8 @@ type Scan = {
     kvVersion: number;
     lowSeq: number;
     highSeq: number;
+    /** Aborts the downloads in flight once nobody is listening any more. */
+    controller: AbortController | null;
 };
 
 const scans = new Map<string, Scan>();
@@ -58,6 +63,7 @@ function getScan(sessionId: string): Scan {
             kvVersion: -1,
             lowSeq: 1,
             highSeq: 0,
+            controller: null,
         };
         scans.set(sessionId, scan);
     }
@@ -163,57 +169,52 @@ async function run(sessionId: string, scan: Scan) {
         scan.highSeq = newestSeq;
     }
 
-    // 3. Messages newer than the index (usually one short page).
+    const fetchRange = (fromSeq: number, toSeq: number) => {
+        scan.controller = scan.controller && !scan.controller.signal.aborted ? scan.controller : new AbortController();
+        return sync.fetchMessagesScanRange(sessionId, { fromSeq, toSeq, maxBytes: MAX_BYTES }, scan.controller.signal);
+    };
+
+    // 3. Messages newer than the index (usually one short range).
     while (active() && scan.highSeq < newestSeq) {
-        const page = await sync.fetchMessagesForScan(sessionId, { afterSeq: scan.highSeq, limit: PAGE_SIZE });
-        if (!page) {
-            await sleep(RETRY_DELAY_MS);
+        const toSeq = Math.min(scan.highSeq + 1 + RANGE_SIZE, newestSeq + 1);
+        const messages = await fetchRange(scan.highSeq + 1, toSeq);
+        if (!messages) {
+            if (active()) await sleep(RETRY_DELAY_MS);
             continue;
         }
-        collector.addNormalized(page.messages);
-        const top = Math.max(page.maxSeq ?? scan.highSeq, scan.highSeq);
-        scan.highSeq = page.hasMore ? top : Math.max(top, newestSeq);
+        collector.addNormalized(messages);
+        scan.highSeq = toSeq - 1;
         publish(scan, { entries: collector.toEntries() });
         await save(sessionId, scan, collector);
     }
 
-    // 4. Older history, newest first, several pages at a time. Window k asks
-    // for the PAGE_SIZE messages below lowSeq - k*PAGE_SIZE; with dense seqs
-    // they tile exactly, with gaps they overlap (duplicates merge harmlessly)
-    // but never leave a hole.
+    // 4. Older history, newest first, several ranges at a time. Ranges tile
+    // the seqs exactly, so nothing is read twice and nothing is skipped.
     while (active() && scan.lowSeq > 1) {
-        const windows: number[] = [];
-        for (let k = 0; k < PARALLEL_PAGES; k++) {
-            const before = scan.lowSeq - k * PAGE_SIZE;
-            if (before <= 1) break;
-            windows.push(before);
+        const ranges: Array<{ from: number; to: number }> = [];
+        for (let k = 0; k < PARALLEL_RANGES; k++) {
+            const to = scan.lowSeq - k * RANGE_SIZE;
+            if (to <= 1) break;
+            ranges.push({ from: Math.max(1, to - RANGE_SIZE), to });
         }
-        // Each page is shown as soon as it arrives (merging is order-free),
-        // so the newest page doesn't wait for the other three.
-        const pages = await Promise.all(windows.map((before) => sync.fetchMessagesForScan(sessionId, { beforeSeq: before, limit: PAGE_SIZE })
-            .then((page) => {
-                if (page && active()) {
-                    collector.addNormalized(page.messages);
+        // Each range is shown as soon as it arrives (merging is order-free),
+        // so the newest one doesn't wait for the others.
+        const results = await Promise.all(ranges.map(({ from, to }) => fetchRange(from, to)
+            .then((messages) => {
+                if (messages && active()) {
+                    collector.addNormalized(messages);
                     publish(scan, { entries: collector.toEntries() });
                 }
-                return page;
+                return messages;
             })));
-        // Only advance through the leading run of pages that loaded, so a
-        // failed page in the middle is fetched again next round.
-        let reachedStart = false;
-        let low = scan.lowSeq;
-        for (const page of pages) {
-            if (!page) break;
-            if (page.minSeq !== null) low = Math.min(low, page.minSeq);
-            if (!page.hasMore) {
-                reachedStart = true;
-                break;
-            }
+        // Only advance through the leading run of ranges that loaded, so a
+        // failed one in the middle is fetched again next round.
+        for (let k = 0; k < ranges.length && results[k]; k++) {
+            scan.lowSeq = ranges[k].from;
         }
-        scan.lowSeq = reachedStart ? 1 : low;
         publish(scan, { entries: collector.toEntries() });
         await save(sessionId, scan, collector);
-        if (!pages[0]) await sleep(RETRY_DELAY_MS);
+        if (!results[0] && active()) await sleep(RETRY_DELAY_MS);
     }
     publish(scan, { scanning: false });
 }
@@ -232,7 +233,12 @@ export function subscribeSessionOutputs(sessionId: string, listener: () => void)
                 if (scan.state.scanning) publish(scan, { scanning: false });
             });
     }
-    return () => { scan.listeners.delete(listener); };
+    return () => {
+        scan.listeners.delete(listener);
+        // Left the session (and closed the panel): stop downloading its
+        // history now instead of finishing the batch in the background.
+        if (scan.listeners.size === 0) scan.controller?.abort();
+    };
 }
 
 export function getSessionOutputsState(sessionId: string): SessionOutputsScanState {
