@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 95 - 2026-12-09
+
+Building the session outputs list downloads far less and no longer slows down other sessions.
+
+- Session outputs: the first scan of a long session now skips the large messages (file contents, command output) that never contain links or file names, typically cutting the download to about a fifth.
+- Session outputs: leaving a session stops its background scan right away, so it no longer keeps downloading while you work in another session.
+
 ## Version 94 - 2026-12-09
 
 Fixes for the instant session outputs list.
