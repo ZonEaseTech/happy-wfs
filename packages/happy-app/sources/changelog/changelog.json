@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": 94,
+      "date": "2026-12-09",
+      "summary": "Fixes for the instant session outputs list.",
+      "changes": [
+        "Session outputs: sessions whose last message was a turn-end record (common with Codex) skipped building the list, so it showed only recent entries; they are now scanned like any other.",
+        "Session outputs: while the list is being built, the newest entries appear as soon as their part of the history arrives, and the list no longer briefly says it is empty before loading starts."
+      ],
+      "rawMarkdown": "## Version 94 - 2026-12-09\n\n\nFixes for the instant session outputs list.\n\n- Session outputs: sessions whose last message was a turn-end record (common with Codex) skipped building the list, so it showed only recent entries; they are now scanned like any other.\n- Session outputs: while the list is being built, the newest entries appear as soon as their part of the history arrives, and the list no longer briefly says it is empty before loading starts."
+    },
+    {
       "version": 93,
       "date": "2026-12-09",
       "summary": "The session outputs list now opens instantly, even for very long sessions.",
@@ -964,5 +974,5 @@
       "rawMarkdown": "## Version 1 - 2025-05-12\n\n\nWelcome to Happy - your secure, encrypted mobile companion for Claude Code. This inaugural release establishes the foundation for private, powerful AI interactions on the go.\n\n- Implemented end-to-end encrypted session management ensuring complete privacy\n- Integrated intelligent voice assistant with natural conversation capabilities\n- Added experimental file manager with syntax highlighting and tree navigation\n- Built seamless real-time synchronization across all your devices\n- Established native support for iOS, Android, and responsive web interfaces"
     }
   ],
-  "latestVersion": 93
+  "latestVersion": 94
 }

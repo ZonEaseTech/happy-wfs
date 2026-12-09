@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 94 - 2026-12-09
+
+Fixes for the instant session outputs list.
+
+- Session outputs: sessions whose last message was a turn-end record (common with Codex) skipped building the list, so it showed only recent entries; they are now scanned like any other.
+- Session outputs: while the list is being built, the newest entries appear as soon as their part of the history arrives, and the list no longer briefly says it is empty before loading starts.
+
 ## Version 93 - 2026-12-09
 
 The session outputs list now opens instantly, even for very long sessions.
