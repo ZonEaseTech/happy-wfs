@@ -12,7 +12,13 @@
  *      preview_html page, so nothing is missed in the end.
  * Each pass tracks the contiguous seq range it has covered; the index is
  * saved after every batch, so a later open only scans what is newer and an
- * unfinished scan resumes where it stopped.
+ * unfinished scan resumes where it stopped. Large-record batches are small
+ * (one short range) so that progress survives being interrupted on a slow
+ * connection.
+ *
+ * On computers, sessions left with an unfinished index are queued and
+ * finished one at a time in the background whenever no open session is
+ * scanning, so their lists end up complete without staying on them.
  */
 import { kvGet, kvMutate } from '@/sync/apiKv';
 import { getSession } from '@/sync/storage';
@@ -20,8 +26,8 @@ import { sync } from '@/sync/sync';
 import { OutputCollector, type OutputEntry } from '@/components/sessionOutputs/collectSessionOutputs';
 
 const SMALL_MAX_BYTES = 32 * 1024;
-const RANGE_SIZE = { small: 1000, large: 2000 } as const;
-const PARALLEL_RANGES = { small: 4, large: 2 } as const;
+const RANGE_SIZE = { small: 1000, large: 300 } as const;
+const PARALLEL_RANGES = { small: 4, large: 1 } as const;
 const RETRY_DELAY_MS = 3000;
 
 type Pass = 'small' | 'large';
@@ -57,6 +63,8 @@ type Scan = {
     ranges: Record<Pass, Range>;
     /** Aborts the downloads in flight once nobody is listening any more. */
     controller: AbortController | null;
+    /** Being finished by the background queue (no one is looking at it). */
+    background: boolean;
 };
 
 const scans = new Map<string, Scan>();
@@ -71,6 +79,7 @@ function getScan(sessionId: string): Scan {
             kvVersion: -1,
             ranges: { small: { ...EMPTY }, large: { ...EMPTY } },
             controller: null,
+            background: false,
         };
         scans.set(sessionId, scan);
     }
@@ -140,8 +149,9 @@ async function save(sessionId: string, scan: Scan, collector: OutputCollector) {
     }
 }
 
-async function run(sessionId: string, scan: Scan) {
-    const active = () => scan.listeners.size > 0;
+/** @returns true when both passes reached the start of the history. */
+async function run(sessionId: string, scan: Scan): Promise<boolean> {
+    const active = () => scan.listeners.size > 0 || scan.background;
     // Busy from the start: between reading the saved index and knowing
     // whether anything is missing, the panel shouldn't flash "nothing here".
     publish(scan, { scanning: true });
@@ -176,7 +186,7 @@ async function run(sessionId: string, scan: Scan) {
             await sleep(RETRY_DELAY_MS);
         }
     }
-    if (newestSeq === null) return;
+    if (newestSeq === null) return false;
 
     const sizes: Record<Pass, { maxBytes?: number; minBytes?: number }> = {
         small: { maxBytes: SMALL_MAX_BYTES },
@@ -238,27 +248,79 @@ async function run(sessionId: string, scan: Scan) {
         }
     }
     publish(scan, { scanning: false });
+    return active() && scan.ranges.small.low <= 1 && scan.ranges.large.low <= 1;
+}
+
+//
+// Background queue (computers only)
+//
+
+let backgroundEnabled = false;
+/** Sessions with an unfinished index, most recently left first. */
+const pending: string[] = [];
+let backgroundSession: string | null = null;
+
+/** Called by the session screen on computers; phones never scan unasked. */
+export function enableSessionOutputsBackground() {
+    backgroundEnabled = true;
+}
+
+function stopBackground() {
+    if (!backgroundSession) return;
+    const scan = getScan(backgroundSession);
+    scan.background = false;
+    if (scan.listeners.size === 0) scan.controller?.abort();
+    backgroundSession = null;
+}
+
+/** Start finishing the next queued session, if nothing in view is scanning. */
+function pump() {
+    if (!backgroundEnabled || backgroundSession) return;
+    const busy = [...scans.values()].some((scan) => scan.running && scan.listeners.size > 0);
+    if (busy) return;
+    const next = pending.find((id) => !getScan(id).running);
+    if (!next) return;
+    backgroundSession = next;
+    const scan = getScan(next);
+    scan.background = true;
+    start(next, scan);
+}
+
+function start(sessionId: string, scan: Scan) {
+    scan.running = true;
+    void run(sessionId, scan)
+        .catch((error) => {
+            console.error(`session outputs scan failed for ${sessionId}:`, error);
+            return false;
+        })
+        .then((complete) => {
+            scan.running = false;
+            if (scan.state.scanning) publish(scan, { scanning: false });
+            const queued = pending.indexOf(sessionId);
+            if (queued >= 0) pending.splice(queued, 1);
+            if (!complete && backgroundEnabled) pending.unshift(sessionId);
+            if (backgroundSession === sessionId) {
+                scan.background = false;
+                backgroundSession = null;
+            }
+            pump();
+        });
 }
 
 /** Subscribe to a session's outputs index; the first subscriber starts (or resumes) the scan. */
 export function subscribeSessionOutputs(sessionId: string, listener: () => void): () => void {
     const scan = getScan(sessionId);
     scan.listeners.add(listener);
-    if (!scan.running) {
-        scan.running = true;
-        // A finished index stays in memory; reopening only checks for newer messages.
-        void run(sessionId, scan)
-            .catch((error) => console.error(`session outputs scan failed for ${sessionId}:`, error))
-            .finally(() => {
-                scan.running = false;
-                if (scan.state.scanning) publish(scan, { scanning: false });
-            });
-    }
+    // The session in view goes first: a background scan of another one
+    // yields its bandwidth (and is picked up again afterwards).
+    if (backgroundSession && backgroundSession !== sessionId) stopBackground();
+    // A finished index stays in memory; reopening only checks for newer messages.
+    if (!scan.running) start(sessionId, scan);
     return () => {
         scan.listeners.delete(listener);
-        // Left the session (and closed the panel): stop downloading its
-        // history now instead of finishing the batch in the background.
-        if (scan.listeners.size === 0) scan.controller?.abort();
+        // Left the session (and closed the panel): stop its downloads now.
+        // What it has scanned is saved; the queue finishes the rest later.
+        if (scan.listeners.size === 0 && !scan.background) scan.controller?.abort();
     };
 }
 

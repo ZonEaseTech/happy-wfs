@@ -114,7 +114,8 @@ describe('session outputs scan', () => {
         expect(JSON.parse(server.kv!.value)).toMatchObject({ v: 2, small: { low: 1, high: 2300 }, large: { low: 1, high: 2300 } });
         // ranges tile exactly; the small pass runs to the start before the large one begins
         expect(ranges('small')).toEqual([{ fromSeq: 1301, toSeq: 2301 }, { fromSeq: 301, toSeq: 1301 }, { fromSeq: 1, toSeq: 301 }]);
-        expect(ranges('large')).toEqual([{ fromSeq: 301, toSeq: 2301 }, { fromSeq: 1, toSeq: 301 }]);
+        // the large pass walks down one short range at a time, saving after each
+        expect(ranges('large')).toEqual([2001, 1701, 1401, 1101, 801, 501, 201, 1].map((from, i, all) => ({ fromSeq: from, toSeq: i === 0 ? 2301 : all[i - 1] })));
         const firstLarge = server.calls.findIndex((c) => c.pass === 'large');
         expect(server.calls.slice(firstLarge).some((c) => c.pass === 'small')).toBe(false);
     });
@@ -173,9 +174,29 @@ describe('session outputs scan', () => {
         };
         const state = await scanToEnd('s7');
         expect(ranges('small')).toEqual([]);
-        expect(ranges('large')).toEqual([{ fromSeq: 1, toSeq: 601 }]);
+        expect(ranges('large')).toEqual([{ fromSeq: 301, toSeq: 601 }, { fromSeq: 1, toSeq: 301 }]);
         expect(state.entries.map((e) => e.key).sort()).toEqual(['https://x.test/big125', 'https://x.test/big375', 'https://x.test/p100']);
         expect(JSON.parse(server.kv!.value)).toMatchObject({ v: 2, small: { low: 1, high: 600 }, large: { low: 1, high: 600 } });
+    });
+
+    it('on computers, finishes a session left half-scanned in the background', async () => {
+        server.seqs = Array.from({ length: 1200 }, (_, i) => i + 1);
+        const mod = await import('./sessionOutputsScan');
+        mod.enableSessionOutputsBackground();
+        // Open s8 and leave while the first downloads are still in flight.
+        server.hold = true;
+        const leave = mod.subscribeSessionOutputs('s8', () => {});
+        for (let i = 0; i < 100 && server.signals.length < 2; i++) await new Promise((r) => setTimeout(r, 5));
+        leave();
+        server.hold = false;
+        // Nobody is looking at s8 any more, yet it gets finished.
+        for (let i = 0; i < 200; i++) {
+            const state = mod.getSessionOutputsState('s8');
+            if (!state.scanning && server.kv && JSON.parse(server.kv.value).large?.low === 1) break;
+            await new Promise((r) => setTimeout(r, 5));
+        }
+        expect(JSON.parse(server.kv!.value)).toMatchObject({ small: { low: 1, high: 1200 }, large: { low: 1, high: 1200 } });
+        expect(mod.getSessionOutputsState('s8').entries).toHaveLength(smallLinks(server.seqs) + largeLinks(server.seqs));
     });
 
     it('folds in an index another device saved meanwhile', async () => {

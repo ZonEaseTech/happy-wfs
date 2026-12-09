@@ -45,7 +45,7 @@ import { getUserProfiles } from '@/sync/apiFriends';
 import { useSession } from '@/sync/storage';
 import { Session } from '@/sync/storageTypes';
 import { sync } from '@/sync/sync';
-import { subscribeSessionOutputs } from '@/sync/sessionOutputsScan';
+import { enableSessionOutputsBackground, subscribeSessionOutputs } from '@/sync/sessionOutputsScan';
 import { hapticsLight } from '@/components/haptics';
 import { showToast } from '@/components/Toast';
 import { t } from '@/text';
@@ -1621,6 +1621,7 @@ function SessionViewLoaded({ sessionId, session, isDesktopPanelMode, rightPanelT
     // long history is tens of MB, too much to pull unasked over mobile data.
     React.useEffect(() => {
         if (!isDesktopPanelMode) return;
+        enableSessionOutputsBackground();
         let release: (() => void) | null = null;
         const timer = setTimeout(() => {
             release = subscribeSessionOutputs(sessionId, () => {});
