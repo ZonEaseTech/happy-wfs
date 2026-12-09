@@ -28,6 +28,7 @@ const getMessagesQuerySchema = z.object({
 });
 
 const MAX_SEND_MESSAGES_PER_REQUEST = 1000;
+const SCAN_MAX_RANGE = 2000;
 
 const sendMessagesBodySchema = z.object({
     messages: z.array(z.object({
@@ -314,6 +315,69 @@ export function v3SessionRoutes(app: Fastify) {
         return reply.send({
             messages: page.map(toResponseMessage),
             hasMore,
+        });
+    });
+
+    // Scan a seq range for messages no larger than max_bytes (stored size).
+    // Contents are end-to-end encrypted, so the server can't look for links
+    // itself; what it can do is skip the large records (file reads, command
+    // output) that never carry them. Lets the app build a session's outputs
+    // index while downloading a fraction of a long history.
+    app.get("/v3/sessions/:sessionId/messages/scan", {
+        preHandler: app.authenticate,
+        schema: {
+            params: z.object({
+                sessionId: z.string(),
+            }),
+            querystring: z.object({
+                from_seq: z.coerce.number().int().min(0),
+                to_seq: z.coerce.number().int().min(1),
+                max_bytes: z.coerce.number().int().min(1024).max(1024 * 1024).default(32 * 1024),
+            }),
+        },
+    }, async (request, reply) => {
+        const userId = request.userId;
+        const { sessionId } = request.params;
+        const { from_seq, to_seq, max_bytes } = request.query;
+
+        if (to_seq <= from_seq || to_seq - from_seq > SCAN_MAX_RANGE) {
+            return reply.code(400).send({ error: `Range must cover 1..${SCAN_MAX_RANGE} seqs` });
+        }
+
+        const session = await db.session.findFirst({
+            where: {
+                id: sessionId,
+                OR: [
+                    { accountId: userId },
+                    { shares: { some: { sharedWithUserId: userId } } },
+                ],
+            },
+            select: { id: true },
+        });
+        if (!session) {
+            return reply.code(404).send({ error: "Session not found" });
+        }
+
+        // pg_column_size reads the stored (TOAST) size without detoasting,
+        // so skipped rows cost almost nothing.
+        const rows = await db.$queryRaw<Array<{ id: string; seq: number; content: unknown; localId: string | null; createdAt: Date }>>`
+            SELECT "id", "seq", "content", "localId", "createdAt"
+            FROM "SessionMessage"
+            WHERE "sessionId" = ${sessionId}
+              AND "seq" >= ${from_seq}
+              AND "seq" < ${to_seq}
+              AND pg_column_size("content") <= ${max_bytes}
+            ORDER BY "seq" DESC
+        `;
+
+        return reply.send({
+            messages: rows.map((row) => ({
+                id: row.id,
+                seq: row.seq,
+                content: row.content,
+                localId: row.localId,
+                createdAt: row.createdAt.getTime(),
+            })),
         });
     });
 
