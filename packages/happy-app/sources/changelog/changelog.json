@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": 97,
+      "date": "2026-12-09",
+      "summary": "Session outputs lists now get completed even if you move on to another session.",
+      "changes": [
+        "Session outputs: the second, background part of building a list (the large messages) now saves its progress in small steps, so switching sessions no longer throws it away and makes it start over.",
+        "On a computer, sessions you opened whose list isn't complete yet are finished in the background, one at a time, while the session you're looking at has nothing left to load. Earlier prototypes then show up in the list without scrolling the chat back to them."
+      ],
+      "rawMarkdown": "## Version 97 - 2026-12-09\n\n\nSession outputs lists now get completed even if you move on to another session.\n\n- Session outputs: the second, background part of building a list (the large messages) now saves its progress in small steps, so switching sessions no longer throws it away and makes it start over.\n- On a computer, sessions you opened whose list isn't complete yet are finished in the background, one at a time, while the session you're looking at has nothing left to load. Earlier prototypes then show up in the list without scrolling the chat back to them."
+    },
+    {
       "version": 96,
       "date": "2026-12-09",
       "summary": "Session outputs no longer miss prototypes from earlier in a conversation.",
@@ -993,5 +1003,5 @@
       "rawMarkdown": "## Version 1 - 2025-05-12\n\n\nWelcome to Happy - your secure, encrypted mobile companion for Claude Code. This inaugural release establishes the foundation for private, powerful AI interactions on the go.\n\n- Implemented end-to-end encrypted session management ensuring complete privacy\n- Integrated intelligent voice assistant with natural conversation capabilities\n- Added experimental file manager with syntax highlighting and tree navigation\n- Built seamless real-time synchronization across all your devices\n- Established native support for iOS, Android, and responsive web interfaces"
     }
   ],
-  "latestVersion": 96
+  "latestVersion": 97
 }

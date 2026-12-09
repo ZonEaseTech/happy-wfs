@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 97 - 2026-12-09
+
+Session outputs lists now get completed even if you move on to another session.
+
+- Session outputs: the second, background part of building a list (the large messages) now saves its progress in small steps, so switching sessions no longer throws it away and makes it start over.
+- On a computer, sessions you opened whose list isn't complete yet are finished in the background, one at a time, while the session you're looking at has nothing left to load. Earlier prototypes then show up in the list without scrolling the chat back to them.
+
 ## Version 96 - 2026-12-09
 
 Session outputs no longer miss prototypes from earlier in a conversation.
