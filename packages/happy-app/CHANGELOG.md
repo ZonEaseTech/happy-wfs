@@ -1,5 +1,11 @@
 # Changelog
 
+## Version 91 - 2026-12-09
+
+The session outputs list now opens on prototypes.
+
+- Session outputs: opening the list shows the Prototypes tab first instead of All. Sessions without any prototype still open on All, and a tab you pick stays selected until the list is closed.
+
 ## Version 90 - 2026-12-08
 
 Entries in the session outputs list can now be renamed or removed, and the list fills in faster.
