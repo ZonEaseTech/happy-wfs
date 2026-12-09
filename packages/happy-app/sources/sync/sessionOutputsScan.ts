@@ -4,31 +4,39 @@
  * panel opens instantly on every device afterwards.
  *
  * Long sessions run to tens of thousands of messages and ~100MB encrypted,
- * so the first build scans the history directly (several pages in flight,
- * nothing pushed into the chat store) and saves after every batch. The saved
- * index records the contiguous seq range it covers; a later open only scans
- * what is newer than that range, and resumes an unfinished scan where it
- * stopped.
+ * most of it in a few hundred large records. The history is scanned in two
+ * passes through the server's size-filtered scan endpoint:
+ *   1. small records (<= SMALL_MAX_BYTES): a fraction of the download, holds
+ *      almost every reply with a link, so the list fills in quickly;
+ *   2. the large records only: replies bundled with a big command or a
+ *      preview_html page, so nothing is missed in the end.
+ * Each pass tracks the contiguous seq range it has covered; the index is
+ * saved after every batch, so a later open only scans what is newer and an
+ * unfinished scan resumes where it stopped.
  */
 import { kvGet, kvMutate } from '@/sync/apiKv';
 import { getSession } from '@/sync/storage';
 import { sync } from '@/sync/sync';
 import { OutputCollector, type OutputEntry } from '@/components/sessionOutputs/collectSessionOutputs';
 
-// Each request covers a seq range of this size, minus the large records
-// (file reads, command output) the server leaves out above MAX_BYTES.
-const RANGE_SIZE = 1000;
-const MAX_BYTES = 32 * 1024;
-const PARALLEL_RANGES = 4;
+const SMALL_MAX_BYTES = 32 * 1024;
+const RANGE_SIZE = { small: 1000, large: 2000 } as const;
+const PARALLEL_RANGES = { small: 4, large: 2 } as const;
 const RETRY_DELAY_MS = 3000;
 
+type Pass = 'small' | 'large';
+/** Contiguous scanned seq range; empty when low > high. */
+type Range = { low: number; high: number };
+
 type StoredIndex = {
-    v: 1;
-    /** Scanned seq range, contiguous: lowSeq..highSeq. Empty when lowSeq > highSeq. */
-    lowSeq: number;
-    highSeq: number;
+    v: 2;
+    small: Range;
+    large: Range;
     entries: OutputEntry[];
 };
+
+/** v1 indexes: one range, and (from 1.3.76) possibly without the large records. */
+type StoredIndexV1 = { v: 1; lowSeq: number; highSeq: number; entries: OutputEntry[] };
 
 export type SessionOutputsScanState = {
     entries: OutputEntry[];
@@ -39,14 +47,14 @@ export type SessionOutputsScanState = {
 };
 
 const kvKey = (sessionId: string) => `session-outputs:v1:${sessionId}`;
+const EMPTY: Range = { low: 1, high: 0 };
 
 type Scan = {
     state: SessionOutputsScanState;
     listeners: Set<() => void>;
     running: boolean;
     kvVersion: number;
-    lowSeq: number;
-    highSeq: number;
+    ranges: Record<Pass, Range>;
     /** Aborts the downloads in flight once nobody is listening any more. */
     controller: AbortController | null;
 };
@@ -61,8 +69,7 @@ function getScan(sessionId: string): Scan {
             listeners: new Set(),
             running: false,
             kvVersion: -1,
-            lowSeq: 1,
-            highSeq: 0,
+            ranges: { small: { ...EMPTY }, large: { ...EMPTY } },
             controller: null,
         };
         scans.set(sessionId, scan);
@@ -84,25 +91,32 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function decodeIndex(value: string | null): Promise<StoredIndex | null> {
     if (!value) return null;
-    const decoded = await sync.encryption.decryptRaw(value) as StoredIndex | null;
-    return decoded && decoded.v === 1 && Array.isArray(decoded.entries) ? decoded : null;
+    const decoded = await sync.encryption.decryptRaw(value) as StoredIndex | StoredIndexV1 | null;
+    if (!decoded || !Array.isArray(decoded.entries)) return null;
+    if (decoded.v === 2) return decoded;
+    if (decoded.v === 1) {
+        // Can't tell a full v1 scan from a small-records-only one, so keep
+        // its entries and range for the small pass and redo the large one.
+        return { v: 2, small: { low: decoded.lowSeq, high: decoded.highSeq }, large: { ...EMPTY }, entries: decoded.entries };
+    }
+    return null;
 }
 
 /** Two scanned ranges joined; a gap between them keeps only the newer one. */
-function joinRanges(a: { lowSeq: number; highSeq: number }, b: { lowSeq: number; highSeq: number }) {
-    if (a.lowSeq > a.highSeq) return b;
-    if (b.lowSeq > b.highSeq) return a;
-    if (a.lowSeq <= b.highSeq + 1 && b.lowSeq <= a.highSeq + 1) {
-        return { lowSeq: Math.min(a.lowSeq, b.lowSeq), highSeq: Math.max(a.highSeq, b.highSeq) };
+function joinRanges(a: Range, b: Range): Range {
+    if (a.low > a.high) return b;
+    if (b.low > b.high) return a;
+    if (a.low <= b.high + 1 && b.low <= a.high + 1) {
+        return { low: Math.min(a.low, b.low), high: Math.max(a.high, b.high) };
     }
-    return a.highSeq > b.highSeq ? a : b;
+    return a.high > b.high ? a : b;
 }
 
 async function save(sessionId: string, scan: Scan, collector: OutputCollector) {
     const credentials = sync.getCredentials();
     if (!credentials) return;
     for (let attempt = 0; attempt < 3; attempt++) {
-        const index: StoredIndex = { v: 1, lowSeq: scan.lowSeq, highSeq: scan.highSeq, entries: collector.toEntries() };
+        const index: StoredIndex = { v: 2, small: scan.ranges.small, large: scan.ranges.large, entries: collector.toEntries() };
         const result = await kvMutate(credentials, [{
             key: kvKey(sessionId),
             value: await sync.encryption.encryptRaw(index),
@@ -118,9 +132,10 @@ async function save(sessionId: string, scan: Scan, collector: OutputCollector) {
         const theirs = await decodeIndex(conflict?.value ?? null);
         if (theirs) {
             collector.addEntries(theirs.entries);
-            const joined = joinRanges(scan, theirs);
-            scan.lowSeq = joined.lowSeq;
-            scan.highSeq = joined.highSeq;
+            scan.ranges = {
+                small: joinRanges(scan.ranges.small, theirs.small),
+                large: joinRanges(scan.ranges.large, theirs.large),
+            };
         }
     }
 }
@@ -143,8 +158,7 @@ async function run(sessionId: string, scan: Scan) {
             if (item) scan.kvVersion = item.version;
             if (saved) {
                 collector.addEntries(saved.entries);
-                scan.lowSeq = saved.lowSeq;
-                scan.highSeq = saved.highSeq;
+                scan.ranges = { small: saved.small, large: saved.large };
             }
             publish(scan, { entries: collector.toEntries(), ready: true });
         } catch {
@@ -163,58 +177,65 @@ async function run(sessionId: string, scan: Scan) {
         }
     }
     if (newestSeq === null) return;
-    if (scan.lowSeq > scan.highSeq) {
-        // Nothing scanned yet: start just above the newest message and walk down.
-        scan.lowSeq = newestSeq + 1;
-        scan.highSeq = newestSeq;
-    }
 
-    const fetchRange = (fromSeq: number, toSeq: number) => {
+    const sizes: Record<Pass, { maxBytes?: number; minBytes?: number }> = {
+        small: { maxBytes: SMALL_MAX_BYTES },
+        large: { minBytes: SMALL_MAX_BYTES },
+    };
+    const fetchRange = (pass: Pass, fromSeq: number, toSeq: number) => {
         scan.controller = scan.controller && !scan.controller.signal.aborted ? scan.controller : new AbortController();
-        return sync.fetchMessagesScanRange(sessionId, { fromSeq, toSeq, maxBytes: MAX_BYTES }, scan.controller.signal);
+        return sync.fetchMessagesScanRange(sessionId, { fromSeq, toSeq, ...sizes[pass] }, scan.controller.signal);
     };
 
-    // 3. Messages newer than the index (usually one short range).
-    while (active() && scan.highSeq < newestSeq) {
-        const toSeq = Math.min(scan.highSeq + 1 + RANGE_SIZE, newestSeq + 1);
-        const messages = await fetchRange(scan.highSeq + 1, toSeq);
-        if (!messages) {
-            if (active()) await sleep(RETRY_DELAY_MS);
-            continue;
+    for (const pass of ['small', 'large'] as const) {
+        const range = scan.ranges[pass];
+        if (range.low > range.high) {
+            // Nothing scanned yet in this pass: start above the newest message and walk down.
+            range.low = newestSeq + 1;
+            range.high = newestSeq;
         }
-        collector.addNormalized(messages);
-        scan.highSeq = toSeq - 1;
-        publish(scan, { entries: collector.toEntries() });
-        await save(sessionId, scan, collector);
-    }
 
-    // 4. Older history, newest first, several ranges at a time. Ranges tile
-    // the seqs exactly, so nothing is read twice and nothing is skipped.
-    while (active() && scan.lowSeq > 1) {
-        const ranges: Array<{ from: number; to: number }> = [];
-        for (let k = 0; k < PARALLEL_RANGES; k++) {
-            const to = scan.lowSeq - k * RANGE_SIZE;
-            if (to <= 1) break;
-            ranges.push({ from: Math.max(1, to - RANGE_SIZE), to });
+        // Messages newer than what this pass covers (usually one short range).
+        while (active() && range.high < newestSeq) {
+            const toSeq = Math.min(range.high + 1 + RANGE_SIZE[pass], newestSeq + 1);
+            const messages = await fetchRange(pass, range.high + 1, toSeq);
+            if (!messages) {
+                if (active()) await sleep(RETRY_DELAY_MS);
+                continue;
+            }
+            collector.addNormalized(messages);
+            range.high = toSeq - 1;
+            publish(scan, { entries: collector.toEntries() });
+            await save(sessionId, scan, collector);
         }
-        // Each range is shown as soon as it arrives (merging is order-free),
-        // so the newest one doesn't wait for the others.
-        const results = await Promise.all(ranges.map(({ from, to }) => fetchRange(from, to)
-            .then((messages) => {
-                if (messages && active()) {
-                    collector.addNormalized(messages);
-                    publish(scan, { entries: collector.toEntries() });
-                }
-                return messages;
-            })));
-        // Only advance through the leading run of ranges that loaded, so a
-        // failed one in the middle is fetched again next round.
-        for (let k = 0; k < ranges.length && results[k]; k++) {
-            scan.lowSeq = ranges[k].from;
+
+        // Older history, newest first, several ranges at a time. Ranges tile
+        // the seqs exactly, so nothing is read twice and nothing is skipped.
+        while (active() && range.low > 1) {
+            const batch: Array<{ from: number; to: number }> = [];
+            for (let k = 0; k < PARALLEL_RANGES[pass]; k++) {
+                const to = range.low - k * RANGE_SIZE[pass];
+                if (to <= 1) break;
+                batch.push({ from: Math.max(1, to - RANGE_SIZE[pass]), to });
+            }
+            // Each range is shown as soon as it arrives (merging is order-free).
+            const results = await Promise.all(batch.map(({ from, to }) => fetchRange(pass, from, to)
+                .then((messages) => {
+                    if (messages && active()) {
+                        collector.addNormalized(messages);
+                        publish(scan, { entries: collector.toEntries() });
+                    }
+                    return messages;
+                })));
+            // Only advance through the leading run of ranges that loaded, so a
+            // failed one in the middle is fetched again next round.
+            for (let k = 0; k < batch.length && results[k]; k++) {
+                range.low = batch[k].from;
+            }
+            publish(scan, { entries: collector.toEntries() });
+            await save(sessionId, scan, collector);
+            if (!results[0] && active()) await sleep(RETRY_DELAY_MS);
         }
-        publish(scan, { entries: collector.toEntries() });
-        await save(sessionId, scan, collector);
-        if (!results[0] && active()) await sleep(RETRY_DELAY_MS);
     }
     publish(scan, { scanning: false });
 }

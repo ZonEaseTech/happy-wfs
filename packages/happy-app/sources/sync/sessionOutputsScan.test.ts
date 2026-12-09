@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// A fake server: dense or gapped seqs, every 100th message carries a link.
+// A fake server: dense or gapped seqs, every 100th message carries a link,
+// and seqs ≡ 125 (mod 250) are large records (a reply bundled with a big
+// command) that also carry a link.
 const server = vi.hoisted(() => ({
     seqs: [] as number[],
     kv: null as { value: string; version: number } | null,
-    calls: [] as Array<{ fromSeq?: number; toSeq?: number; limit?: number }>,
+    calls: [] as Array<{ fromSeq?: number; toSeq?: number; limit?: number; pass?: 'small' | 'large' }>,
     signals: [] as AbortSignal[],
     hold: false,
 }));
+
+const isLarge = (seq: number) => seq % 250 === 125;
 
 function message(seq: number) {
     return {
@@ -18,7 +22,9 @@ function message(seq: number) {
             localId: null,
             createdAt: seq * 1000,
             isSidechain: false,
-            content: seq % 100 === 0 ? [{ type: 'text', text: `see https://x.test/p${seq}` }] : [{ type: 'text', text: 'plain' }],
+            content: isLarge(seq)
+                ? [{ type: 'text', text: `big https://x.test/big${seq}` }]
+                : seq % 100 === 0 ? [{ type: 'text', text: `see https://x.test/p${seq}` }] : [{ type: 'text', text: 'plain' }],
         },
     };
 }
@@ -37,8 +43,9 @@ vi.mock('@/sync/sync', () => ({
             // Turn-end records (seq % 7 === 0) normalize to nothing but still hold seqs.
             return { messages: page.filter((s) => s % 7 !== 0).map(message), hasMore: server.seqs.length > 1, minSeq: page[0] ?? null, maxSeq: page[0] ?? null };
         },
-        fetchMessagesScanRange: async (_sessionId: string, range: { fromSeq: number; toSeq: number }, signal?: AbortSignal) => {
-            server.calls.push({ fromSeq: range.fromSeq, toSeq: range.toSeq });
+        fetchMessagesScanRange: async (_sessionId: string, range: { fromSeq: number; toSeq: number; maxBytes?: number; minBytes?: number }, signal?: AbortSignal) => {
+            const pass = range.minBytes !== undefined ? 'large' : 'small';
+            server.calls.push({ fromSeq: range.fromSeq, toSeq: range.toSeq, pass });
             if (signal) server.signals.push(signal);
             if (server.hold) {
                 // A slow download: resolves only when aborted.
@@ -47,6 +54,7 @@ vi.mock('@/sync/sync', () => ({
             }
             return server.seqs
                 .filter((s) => s >= range.fromSeq && s < range.toSeq)
+                .filter((s) => (pass === 'large') === isLarge(s))
                 .filter((s) => s % 7 !== 0 || s % 100 === 0)
                 .map(message);
         },
@@ -92,24 +100,30 @@ describe('session outputs scan', () => {
         server.hold = false;
     });
 
-    it('scans a whole dense history in parallel windows and saves the index', async () => {
+    const smallLinks = (seqs: number[]) => seqs.filter((s) => s % 100 === 0 && !isLarge(s)).length;
+    // large records that are also turn-end records (seq % 7 === 0, e.g. 875) carry nothing
+    const largeLinks = (seqs: number[]) => seqs.filter((s) => isLarge(s) && s % 7 !== 0).length;
+    const ranges = (pass: 'small' | 'large') => server.calls.filter((c) => c.pass === pass).map(({ fromSeq, toSeq }) => ({ fromSeq, toSeq }));
+
+    it('scans small records first, then the large ones, and saves both ranges', async () => {
         server.seqs = Array.from({ length: 2300 }, (_, i) => i + 1);
         const state = await scanToEnd('s1');
-        expect(state.entries).toHaveLength(23);
-        const saved = JSON.parse(server.kv!.value);
-        expect(saved).toMatchObject({ lowSeq: 1, highSeq: 2300 });
-        // 2300 seqs → 3 ranges of 1000, tiling exactly
-        expect(server.calls.filter((c) => c.fromSeq !== undefined)).toEqual([
-            { fromSeq: 1301, toSeq: 2301 }, { fromSeq: 301, toSeq: 1301 }, { fromSeq: 1, toSeq: 301 },
-        ]);
+        // the large records' links are found too (125, 375, … 2125, minus 875)
+        expect(state.entries).toHaveLength(smallLinks(server.seqs) + largeLinks(server.seqs));
+        expect(largeLinks(server.seqs)).toBe(8);
+        expect(JSON.parse(server.kv!.value)).toMatchObject({ v: 2, small: { low: 1, high: 2300 }, large: { low: 1, high: 2300 } });
+        // ranges tile exactly; the small pass runs to the start before the large one begins
+        expect(ranges('small')).toEqual([{ fromSeq: 1301, toSeq: 2301 }, { fromSeq: 301, toSeq: 1301 }, { fromSeq: 1, toSeq: 301 }]);
+        expect(ranges('large')).toEqual([{ fromSeq: 301, toSeq: 2301 }, { fromSeq: 1, toSeq: 301 }]);
+        const firstLarge = server.calls.findIndex((c) => c.pass === 'large');
+        expect(server.calls.slice(firstLarge).some((c) => c.pass === 'small')).toBe(false);
     });
 
     it('never leaves a hole when seqs have gaps', async () => {
         server.seqs = Array.from({ length: 3000 }, (_, i) => i + 1).filter((s) => s % 3 !== 0);
         const state = await scanToEnd('s2');
-        const expected = server.seqs.filter((s) => s % 100 === 0).length;
-        expect(state.entries).toHaveLength(expected);
-        expect(JSON.parse(server.kv!.value).lowSeq).toBe(1);
+        expect(state.entries).toHaveLength(smallLinks(server.seqs) + largeLinks(server.seqs));
+        expect(JSON.parse(server.kv!.value)).toMatchObject({ small: { low: 1 }, large: { low: 1 } });
     });
 
     it('reopening with a saved index only reads the newer messages', async () => {
@@ -117,19 +131,20 @@ describe('session outputs scan', () => {
         await scanToEnd('s3');
         vi.resetModules();
         server.calls = [];
-        server.seqs.push(...Array.from({ length: 100 }, (_, i) => 2301 + i)); // adds p2400
+        server.seqs.push(...Array.from({ length: 100 }, (_, i) => 2301 + i)); // adds p2400 and big2375
         const state = await scanToEnd('s3');
-        expect(state.entries).toHaveLength(24);
-        expect(server.calls.filter((c) => c.fromSeq !== undefined)).toEqual([{ fromSeq: 2301, toSeq: 2401 }]);
-        expect(JSON.parse(server.kv!.value)).toMatchObject({ lowSeq: 1, highSeq: 2400 });
+        expect(state.entries).toHaveLength(smallLinks(server.seqs) + largeLinks(server.seqs));
+        expect(ranges('small')).toEqual([{ fromSeq: 2301, toSeq: 2401 }]);
+        expect(ranges('large')).toEqual([{ fromSeq: 2301, toSeq: 2401 }]);
+        expect(JSON.parse(server.kv!.value)).toMatchObject({ small: { low: 1, high: 2400 }, large: { low: 1, high: 2400 } });
     });
 
     it('still scans when the newest messages normalize to nothing', async () => {
         // 2303 and the run of turn-end records above the last real message
         server.seqs = Array.from({ length: 2303 }, (_, i) => i + 1);
         const state = await scanToEnd('s5');
-        expect(state.entries).toHaveLength(23);
-        expect(JSON.parse(server.kv!.value)).toMatchObject({ lowSeq: 1, highSeq: 2303 });
+        expect(state.entries).toHaveLength(smallLinks(server.seqs) + largeLinks(server.seqs));
+        expect(JSON.parse(server.kv!.value)).toMatchObject({ small: { low: 1, high: 2303 }, large: { low: 1, high: 2303 } });
     });
 
     it('stops downloading as soon as nobody is listening', async () => {
@@ -146,6 +161,23 @@ describe('session outputs scan', () => {
         expect(server.calls.filter((c) => c.fromSeq !== undefined)).toHaveLength(4);
     });
 
+    it('keeps a v1 index (1.3.75/1.3.76) and only redoes the large records', async () => {
+        server.seqs = Array.from({ length: 600 }, (_, i) => i + 1);
+        // A small-records-only scan saved by 1.3.76: complete range, no large links.
+        server.kv = {
+            version: 3,
+            value: JSON.stringify({
+                v: 1, lowSeq: 1, highSeq: 600,
+                entries: [{ key: 'https://x.test/p100', kind: 'link', url: 'https://x.test/p100', urlAt: 100000, label: null, labelAt: -1, firstSeq: 100, firstAt: 100000, lastAt: 100000, versions: ['https://x.test/p100'] }],
+            }),
+        };
+        const state = await scanToEnd('s7');
+        expect(ranges('small')).toEqual([]);
+        expect(ranges('large')).toEqual([{ fromSeq: 1, toSeq: 601 }]);
+        expect(state.entries.map((e) => e.key).sort()).toEqual(['https://x.test/big125', 'https://x.test/big375', 'https://x.test/p100']);
+        expect(JSON.parse(server.kv!.value)).toMatchObject({ v: 2, small: { low: 1, high: 600 }, large: { low: 1, high: 600 } });
+    });
+
     it('folds in an index another device saved meanwhile', async () => {
         server.seqs = Array.from({ length: 600 }, (_, i) => i + 1);
         // Another device already covered the top 300 and found an extra entry.
@@ -159,8 +191,9 @@ describe('session outputs scan', () => {
         const state = await scanToEnd('s4');
         expect(state.entries.map((e) => e.key).sort()).toEqual([
             'https://other.test/x',
+            'https://x.test/big125', 'https://x.test/big375',
             'https://x.test/p100', 'https://x.test/p200', 'https://x.test/p300',
         ]);
-        expect(JSON.parse(server.kv!.value)).toMatchObject({ lowSeq: 1, highSeq: 600 });
+        expect(JSON.parse(server.kv!.value)).toMatchObject({ small: { low: 1, high: 600 }, large: { low: 1, high: 600 } });
     });
 });

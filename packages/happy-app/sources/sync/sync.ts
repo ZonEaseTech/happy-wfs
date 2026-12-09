@@ -2958,15 +2958,15 @@ ${devices.map((device) => `- "${device.name}" (id: ${device.id})`).join('\n')}
     }
 
     /**
-     * Messages in seq range [fromSeq, toSeq) no larger than maxBytes, for the
-     * session outputs scan. The server skips the large records (file reads,
-     * command output) that never hold links, so a long history costs a
-     * fraction of the download. Leaves the chat store and caches alone.
+     * Messages in seq range [fromSeq, toSeq) whose stored size is within
+     * (minBytes, maxBytes], for the session outputs scan: a quick pass over
+     * the small records first, then the large ones. Leaves the chat store
+     * and caches alone.
      * Returns null when the range could not be loaded (or was aborted).
      */
     fetchMessagesScanRange = async (
         sessionId: string,
-        range: { fromSeq: number; toSeq: number; maxBytes: number },
+        range: { fromSeq: number; toSeq: number; maxBytes?: number; minBytes?: number },
         signal?: AbortSignal,
     ): Promise<Array<{ seq: number; message: NormalizedMessage }> | null> => {
         const encryption = this.encryption.getSessionEncryption(sessionId);
@@ -2974,8 +2974,9 @@ ${devices.map((device) => `- "${device.name}" (id: ${device.id})`).join('\n')}
         const params = new URLSearchParams({
             from_seq: String(range.fromSeq),
             to_seq: String(range.toSeq),
-            max_bytes: String(range.maxBytes),
         });
+        if (range.maxBytes !== undefined) params.set('max_bytes', String(range.maxBytes));
+        if (range.minBytes !== undefined) params.set('min_bytes', String(range.minBytes));
         try {
             const response = await fetch(`${getServerUrl()}/v3/sessions/${sessionId}/messages/scan?${params}`, {
                 headers: { 'Authorization': `Bearer ${this.credentials.token}` },
