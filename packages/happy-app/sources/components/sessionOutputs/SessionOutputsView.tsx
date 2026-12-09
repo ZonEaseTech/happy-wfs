@@ -101,7 +101,9 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
     const titleOf = React.useCallback((output: SessionOutput) => (
         overrides?.[output.key]?.title ?? output.label ?? titles.get(output.key) ?? fallbackTitle(output)
     ), [overrides, titles]);
-    const [filter, setFilter] = React.useState<Filter>('all');
+    // Until the user picks a tab, open on Prototypes — the thing usually
+    // looked for — unless the session has none yet.
+    const [chosenFilter, setFilter] = React.useState<Filter | null>(null);
 
     const counts = React.useMemo(() => ({
         all: outputs.length,
@@ -109,6 +111,7 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
         file: outputs.filter((o) => o.kind === 'file').length,
         link: outputs.filter((o) => o.kind === 'link').length,
     }), [outputs]);
+    const filter: Filter = chosenFilter ?? (counts.prototype > 0 ? 'prototype' : 'all');
     const visible = filter === 'all' ? outputs : outputs.filter((o) => o.kind === filter);
 
     const open = React.useCallback((output: SessionOutput) => {
