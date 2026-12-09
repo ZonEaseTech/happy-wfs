@@ -1,5 +1,13 @@
 # Changelog
 
+## Version 93 - 2026-12-09
+
+The session outputs list now opens instantly, even for very long sessions.
+
+- Session outputs: the list is built once per session and saved (encrypted) with your account, so it opens straight away on any device; only messages added since then are checked. Long conversations no longer have to be downloaded in full each time the list is opened.
+- On a computer the list is built in the background as soon as you open a session, so it is usually ready before you click. Phones don't do this, to save mobile data; they use the list already built on a computer, or build it when you open it.
+- Locate and opening a preview now work for entries from early in a long conversation: the chat loads back to that point first.
+
 ## Version 92 - 2026-12-09
 
 The session outputs list now remembers the tab you picked last.
