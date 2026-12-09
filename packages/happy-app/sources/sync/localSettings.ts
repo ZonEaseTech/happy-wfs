@@ -46,6 +46,7 @@ export const LocalSettingsSchema = z.object({
         updatedAt: z.number(),
     })).describe('Device-local cached GitHub issue inbox results keyed by filters'),
     pendingItemType: z.enum(['all', 'github', 'bug']).describe('Device-local pending list type filter'),
+    sessionOutputsFilter: z.enum(['all', 'prototype', 'file', 'link']).nullable().describe('Last tab picked in the session outputs panel; null until one is picked'),
 });
 
 //
@@ -76,6 +77,7 @@ export const localSettingsDefaults: LocalSettings = {
     githubIssueInboxSearchText: '',
     githubIssueInboxCache: {},
     pendingItemType: 'all',
+    sessionOutputsFilter: null,
 };
 Object.freeze(localSettingsDefaults);
 

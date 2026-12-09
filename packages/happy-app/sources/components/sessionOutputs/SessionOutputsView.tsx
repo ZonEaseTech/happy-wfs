@@ -13,7 +13,7 @@ import { openToolInPanel } from '@/components/tools/previewHtmlStore';
 import { requestChatJump } from '@/components/chatJumpStore';
 import { useSessionOutputTitles } from '@/hooks/useSessionOutputTitles';
 import { useLoadAllSessionMessages } from '@/hooks/useLoadAllSessionMessages';
-import { useSession, useSessionMessages } from '@/sync/storage';
+import { useLocalSettingMutable, useSession, useSessionMessages } from '@/sync/storage';
 import { t } from '@/text';
 import { Modal } from '@/modal';
 import { ActionMenuModal } from '@/components/ActionMenuModal';
@@ -101,9 +101,10 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
     const titleOf = React.useCallback((output: SessionOutput) => (
         overrides?.[output.key]?.title ?? output.label ?? titles.get(output.key) ?? fallbackTitle(output)
     ), [overrides, titles]);
-    // Until the user picks a tab, open on Prototypes — the thing usually
-    // looked for — unless the session has none yet.
-    const [chosenFilter, setFilter] = React.useState<Filter | null>(null);
+    // The last tab picked is kept on this device and reused next time. Before
+    // any pick, open on Prototypes — the thing usually looked for — unless
+    // the session has none yet.
+    const [chosenFilter, setFilter] = useLocalSettingMutable('sessionOutputsFilter');
 
     const counts = React.useMemo(() => ({
         all: outputs.length,
@@ -111,7 +112,11 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
         file: outputs.filter((o) => o.kind === 'file').length,
         link: outputs.filter((o) => o.kind === 'link').length,
     }), [outputs]);
-    const filter: Filter = chosenFilter ?? (counts.prototype > 0 ? 'prototype' : 'all');
+    // A remembered tab that is empty in this session would open on a blank
+    // list, so it falls back to the default here (the setting is kept).
+    const filter: Filter = chosenFilter && counts[chosenFilter] > 0
+        ? chosenFilter
+        : (counts.prototype > 0 ? 'prototype' : 'all');
     const visible = filter === 'all' ? outputs : outputs.filter((o) => o.kind === filter);
 
     const open = React.useCallback((output: SessionOutput) => {
