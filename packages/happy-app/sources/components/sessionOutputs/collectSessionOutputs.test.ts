@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@/sync/typesMessage';
-import { collectSessionOutputs, decodeHtmlEntities } from './collectSessionOutputs';
+import { collectSessionOutputs, decodeHtmlEntities, OutputCollector } from './collectSessionOutputs';
+import type { NormalizedMessage } from '@/sync/typesRaw';
 
 let seq = 0;
 function agent(text: string, createdAt: number): Message {
@@ -83,7 +84,37 @@ describe('collectSessionOutputs', () => {
         const task = tool('Task', { prompt: 'x' }, 1, [preview]);
         const outputs = collectSessionOutputs([task]);
         expect(outputs).toHaveLength(1);
-        expect(outputs[0]).toMatchObject({ kind: 'prototype', label: '竞品对比', toolMessageId: preview.id, firstMessageId: task.id });
+        expect(outputs[0]).toMatchObject({ kind: 'prototype', label: '竞品对比', previewMessageId: preview.id, firstMessageId: task.id });
+    });
+});
+
+function raw(seq: number, createdAt: number, content: any[]): { seq: number; message: NormalizedMessage } {
+    return { seq, message: { role: 'agent', id: `r${seq}`, localId: null, createdAt, isSidechain: false, content } as NormalizedMessage };
+}
+
+describe('OutputCollector', () => {
+    it('gives the same result whatever order scanned pages, saved entries and chat messages arrive in', () => {
+        const pages = [
+            raw(10, 10, [{ type: 'text', text: `原型 ${PREVIEW}?v=1` }]),
+            raw(20, 20, [{ type: 'tool-call', id: 'c1', name: 'Write', input: { file_path: '/w/docs/a.md' } }]),
+            raw(30, 30, [{ type: 'text', text: `新版 [eSIM 原型](${PREVIEW}?v=2)` }]),
+        ];
+        const forward = new OutputCollector({ cwd: '/w' });
+        forward.addNormalized(pages);
+        const backward = new OutputCollector({ cwd: '/w' });
+        backward.addNormalized([...pages].reverse());
+        expect(backward.toOutputs()).toEqual(forward.toOutputs());
+
+        // An index saved earlier plus the same write seen again in the chat
+        // does not double count, and the chat supplies the message id.
+        const restored = new OutputCollector({ cwd: '/w' });
+        restored.addEntries(JSON.parse(JSON.stringify(forward.toEntries())));
+        const write = tool('Write', { file_path: '/w/docs/a.md' }, 20);
+        (write as any).seq = 20;
+        restored.addMessages([write]);
+        const outputs = restored.toOutputs();
+        expect(outputs.find((o) => o.kind === 'file')).toMatchObject({ count: 1, firstSeq: 20, firstMessageId: write.id });
+        expect(outputs.find((o) => o.kind === 'prototype')).toMatchObject({ label: 'eSIM 原型', url: `${PREVIEW}?v=2`, count: 2, firstSeq: 10 });
     });
 });
 

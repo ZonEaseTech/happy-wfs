@@ -144,7 +144,14 @@ const ChatListInternal = React.memo((props: {
     // Jumps requested from outside the list (session outputs "locate").
     React.useEffect(() => subscribeChatJump((request) => {
         if (request.sessionId !== props.sessionId) return;
-        const index = visibleMessagesRef.current.findIndex((message) => message.id === request.messageId);
+        const list = visibleMessagesRef.current;
+        let index = request.messageId ? list.findIndex((message) => message.id === request.messageId) : -1;
+        if (index < 0 && typeof request.seq === 'number') {
+            // Newest-first list: the first message at or below the seq is
+            // the one holding it (or its parent, for nested tool calls).
+            const target = request.seq;
+            index = list.findIndex((message) => typeof message.seq === 'number' && message.seq <= target);
+        }
         if (index >= 0) handleRailSelect(index);
     }), [props.sessionId, handleRailSelect]);
     const handleScrollToIndexFailed = useCallback((info: { index: number; averageItemLength: number }) => {

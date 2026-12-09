@@ -2911,6 +2911,44 @@ ${devices.map((device) => `- "${device.name}" (id: ${device.id})`).join('\n')}
         return request;
     }
 
+    /**
+     * One page of a session's history for a background scan (session
+     * outputs). Decrypts and normalizes, but leaves the chat store, the
+     * on-device message cache and the shared decrypt cache alone.
+     * Without seq bounds it returns the newest page. Returns null when the
+     * page could not be loaded.
+     */
+    fetchMessagesForScan = async (
+        sessionId: string,
+        query: { beforeSeq?: number; afterSeq?: number; limit: number },
+    ): Promise<{ messages: Array<{ seq: number; message: NormalizedMessage }>; hasMore: boolean } | null> => {
+        const encryption = this.encryption.getSessionEncryption(sessionId);
+        if (!encryption) return null;
+        const params = new URLSearchParams({ limit: String(query.limit) });
+        if (query.beforeSeq !== undefined) params.set('before_seq', String(query.beforeSeq));
+        if (query.afterSeq !== undefined) params.set('after_seq', String(query.afterSeq));
+        try {
+            const response = await fetch(`${getServerUrl()}/v3/sessions/${sessionId}/messages?${params}`, {
+                headers: { 'Authorization': `Bearer ${this.credentials.token}` },
+            });
+            if (!response.ok) throw new Error(`Failed to fetch messages: ${response.status}`);
+            const data = await response.json();
+            const apiMessages = data.messages as ApiMessage[];
+            const contents = await encryption.decryptContentsUncached(apiMessages);
+            const messages: Array<{ seq: number; message: NormalizedMessage }> = [];
+            for (let i = 0; i < apiMessages.length; i++) {
+                const content = contents[i];
+                if (!content) continue;
+                const normalized = normalizeRawMessage(apiMessages[i].id, apiMessages[i].localId ?? null, apiMessages[i].createdAt, content as any);
+                if (normalized) messages.push({ seq: apiMessages[i].seq, message: normalized });
+            }
+            return { messages, hasMore: data.hasMore ?? false };
+        } catch (error) {
+            console.error(`fetchMessagesForScan failed for session ${sessionId}:`, error);
+            return null;
+        }
+    }
+
     private fetchOlderMessagesPage = async (sessionId: string, limit: number): Promise<{ hasMore: boolean; loaded: number } | null> => {
         const sessionState = storage.getState().sessionMessages[sessionId];
         if (!sessionState || !sessionState.hasMore || sessionState.oldestSeq === null) {

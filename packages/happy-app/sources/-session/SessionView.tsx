@@ -45,6 +45,7 @@ import { getUserProfiles } from '@/sync/apiFriends';
 import { useSession } from '@/sync/storage';
 import { Session } from '@/sync/storageTypes';
 import { sync } from '@/sync/sync';
+import { subscribeSessionOutputs } from '@/sync/sessionOutputsScan';
 import { hapticsLight } from '@/components/haptics';
 import { showToast } from '@/components/Toast';
 import { t } from '@/text';
@@ -1612,6 +1613,23 @@ function SessionViewLoaded({ sessionId, session, isDesktopPanelMode, rightPanelT
             return releaseFocus;
         }, [sessionId, startSilentRefreshTracking])
     );
+
+    // Build the session outputs index in the background while the session is
+    // open, so the outputs panel is usually ready by the time it's opened.
+    // Starts after the chat's own first load; the scan saves as it goes and
+    // stops when the session is left, resuming next time. Computers only: a
+    // long history is tens of MB, too much to pull unasked over mobile data.
+    React.useEffect(() => {
+        if (!isDesktopPanelMode) return;
+        let release: (() => void) | null = null;
+        const timer = setTimeout(() => {
+            release = subscribeSessionOutputs(sessionId, () => {});
+        }, 2000);
+        return () => {
+            clearTimeout(timer);
+            release?.();
+        };
+    }, [sessionId, isDesktopPanelMode]);
 
     // Add paste event listener for images (web only)
     React.useEffect(() => {

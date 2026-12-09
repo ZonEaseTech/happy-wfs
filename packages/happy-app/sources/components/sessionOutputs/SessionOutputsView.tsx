@@ -12,15 +12,17 @@ import { buildSessionFileHref } from '@/components/markdown/markdownLinkUtils';
 import { openToolInPanel } from '@/components/tools/previewHtmlStore';
 import { requestChatJump } from '@/components/chatJumpStore';
 import { useSessionOutputTitles } from '@/hooks/useSessionOutputTitles';
-import { useLoadAllSessionMessages } from '@/hooks/useLoadAllSessionMessages';
-import { useLocalSettingMutable, useSession, useSessionMessages } from '@/sync/storage';
+import { useSessionOutputs } from '@/hooks/useSessionOutputs';
+import { storage, useLocalSettingMutable, useSession } from '@/sync/storage';
+import { sync } from '@/sync/sync';
+import type { Message } from '@/sync/typesMessage';
 import { t } from '@/text';
 import { Modal } from '@/modal';
 import { ActionMenuModal } from '@/components/ActionMenuModal';
 import type { ActionMenuItem } from '@/components/ActionMenu';
 import { showCopiedToast } from '@/components/Toast';
 import { saveSessionOutputOverride } from '@/sync/sessionOutputOverrides';
-import { collectSessionOutputs, type SessionOutput, type SessionOutputKind } from './collectSessionOutputs';
+import type { SessionOutput, SessionOutputKind } from './collectSessionOutputs';
 
 type Filter = 'all' | SessionOutputKind;
 
@@ -56,6 +58,21 @@ function fallbackTitle(output: SessionOutput): string {
     return 'preview';
 }
 
+/**
+ * Loads older chat pages until the message with `seq` is in the chat, so an
+ * entry found by the history scan can be jumped to or reopened.
+ */
+async function ensureSeqLoaded(sessionId: string, seq: number): Promise<Message[]> {
+    for (let attempt = 0; attempt < 200; attempt++) {
+        const state = storage.getState().sessionMessages[sessionId];
+        if (!state) return [];
+        const oldest = state.messages.reduce((min, m) => (typeof m.seq === 'number' ? Math.min(min, m.seq) : min), Infinity);
+        if (oldest <= seq || !state.hasMore) return state.messages;
+        if (!await sync.fetchOlderMessages(sessionId, 500)) return state.messages;
+    }
+    return storage.getState().sessionMessages[sessionId]?.messages ?? [];
+}
+
 function formatTime(at: number): string {
     const date = new Date(at);
     const now = new Date();
@@ -75,14 +92,9 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
     const styles = stylesheet;
     const router = useRouter();
     const session = useSession(sessionId);
-    const { messages } = useSessionMessages(sessionId);
-    const loadingOlder = useLoadAllSessionMessages(sessionId);
+    const { outputs: collected, ready, scanning } = useSessionOutputs(sessionId);
     const cwd = session?.metadata?.path ?? null;
     const machineId = session?.metadata?.machineId ?? null;
-    const collected = React.useMemo(
-        () => collectSessionOutputs(messages, { cwd, homeDir: session?.metadata?.homeDir ?? null }),
-        [messages, cwd, session?.metadata?.homeDir],
-    );
     // Renames and removals the user made (synced in session metadata).
     // `pending` shows a change right away while the save is in flight, so a
     // slow round trip doesn't look like the rename didn't take.
@@ -128,19 +140,32 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
             router.push(buildSessionFileHref({ sessionId, filePath: output.filePath, machineId: machineId ?? undefined }) as any);
             return;
         }
-        if (output.toolMessageId && !openToolInPanel(output.toolMessageId)) {
-            router.push(`/session/${sessionId}/message/${output.toolMessageId}` as any);
-        }
+        // preview_html: the page lives in the tool call, so the chat has to
+        // hold that message; entries from the history scan load it first.
+        void (async () => {
+            let messageId = output.previewMessageId;
+            if (!messageId && typeof output.previewSeq === 'number') {
+                const target = output.previewSeq;
+                const messages = await ensureSeqLoaded(sessionId, target);
+                messageId = messages.find((m) => m.kind === 'tool-call' && m.seq === target)?.id;
+            }
+            if (messageId && !openToolInPanel(messageId)) {
+                router.push(`/session/${sessionId}/message/${messageId}` as any);
+            }
+        })();
     }, [router, sessionId, machineId]);
 
     const locate = React.useCallback((output: SessionOutput) => {
-        if (embedded) {
-            requestChatJump(sessionId, output.firstMessageId);
-            return;
-        }
-        router.back();
-        // Let the chat screen come back into view before scrolling it.
-        setTimeout(() => requestChatJump(sessionId, output.firstMessageId), 350);
+        if (!embedded) router.back();
+        void (async () => {
+            // Entries from the history scan may sit far above what the chat
+            // has loaded; pull older pages down to them first.
+            if (!output.firstMessageId && typeof output.firstSeq === 'number') {
+                await ensureSeqLoaded(sessionId, output.firstSeq);
+            }
+            // On phones, let the chat screen come back into view first.
+            setTimeout(() => requestChatJump({ sessionId, messageId: output.firstMessageId, seq: output.firstSeq }), embedded ? 0 : 350);
+        })();
     }, [embedded, router, sessionId]);
 
     // Right-click (web) / long-press menu for one row.
@@ -287,7 +312,7 @@ export const SessionOutputsView = React.memo(function SessionOutputsView(props: 
                 </RNModal>
             ) : null}
 
-            {loadingOlder ? (
+            {!ready || scanning ? (
                 <View style={styles.footer}>
                     <ActivityIndicator size="small" color={theme.colors.textSecondary} />
                     <Text style={styles.footerText}>{t('sessionOutputs.loadingOlder')}</Text>

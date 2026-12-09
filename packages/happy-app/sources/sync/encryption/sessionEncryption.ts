@@ -111,6 +111,16 @@ export class SessionEncryption {
     }
 
     /**
+     * Decrypt message contents without touching the shared message cache.
+     * Used by one-off scans over a whole history, which would otherwise
+     * evict the messages the chat is showing.
+     */
+    async decryptContentsUncached(messages: ApiMessage[]): Promise<(unknown | null)[]> {
+        const encrypted = messages.map((message) => decodeBase64(message.content.c, 'base64'));
+        return await this.encryptor.decrypt(encrypted);
+    }
+
+    /**
      * Encrypt a raw record
      */
     async encryptRawRecord(record: RawRecord): Promise<string> {
