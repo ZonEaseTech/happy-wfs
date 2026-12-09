@@ -2921,7 +2921,7 @@ ${devices.map((device) => `- "${device.name}" (id: ${device.id})`).join('\n')}
     fetchMessagesForScan = async (
         sessionId: string,
         query: { beforeSeq?: number; afterSeq?: number; limit: number },
-    ): Promise<{ messages: Array<{ seq: number; message: NormalizedMessage }>; hasMore: boolean } | null> => {
+    ): Promise<{ messages: Array<{ seq: number; message: NormalizedMessage }>; hasMore: boolean; minSeq: number | null; maxSeq: number | null } | null> => {
         const encryption = this.encryption.getSessionEncryption(sessionId);
         if (!encryption) return null;
         const params = new URLSearchParams({ limit: String(query.limit) });
@@ -2942,7 +2942,15 @@ ${devices.map((device) => `- "${device.name}" (id: ${device.id})`).join('\n')}
                 const normalized = normalizeRawMessage(apiMessages[i].id, apiMessages[i].localId ?? null, apiMessages[i].createdAt, content as any);
                 if (normalized) messages.push({ seq: apiMessages[i].seq, message: normalized });
             }
-            return { messages, hasMore: data.hasMore ?? false };
+            // Seq bounds come from the raw page: records that normalize to
+            // nothing (turn-end events, system records) still occupy seqs.
+            const seqs = apiMessages.map((m) => m.seq);
+            return {
+                messages,
+                hasMore: data.hasMore ?? false,
+                minSeq: seqs.length > 0 ? Math.min(...seqs) : null,
+                maxSeq: seqs.length > 0 ? Math.max(...seqs) : null,
+            };
         } catch (error) {
             console.error(`fetchMessagesForScan failed for session ${sessionId}:`, error);
             return null;

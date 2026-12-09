@@ -36,7 +36,14 @@ vi.mock('@/sync/sync', () => ({
             } else {
                 pool = server.seqs.filter((s) => query.beforeSeq === undefined || s < query.beforeSeq).sort((a, b) => b - a);
             }
-            return { messages: pool.slice(0, query.limit).map(message), hasMore: pool.length > query.limit };
+            const page = pool.slice(0, query.limit);
+            return {
+                // Turn-end records (seq % 7 === 0) normalize to nothing but still hold seqs.
+                messages: page.filter((s) => s % 7 !== 0 || s % 100 === 0).map(message),
+                hasMore: pool.length > query.limit,
+                minSeq: page.length ? Math.min(...page) : null,
+                maxSeq: page.length ? Math.max(...page) : null,
+            };
         },
     },
 }));
@@ -107,6 +114,14 @@ describe('session outputs scan', () => {
         expect(server.calls.some((c) => c.beforeSeq !== undefined)).toBe(false);
         expect(server.calls.filter((c) => c.afterSeq !== undefined)).toEqual([{ afterSeq: 2300, limit: 500 }]);
         expect(JSON.parse(server.kv!.value)).toMatchObject({ lowSeq: 1, highSeq: 2400 });
+    });
+
+    it('still scans when the newest messages normalize to nothing', async () => {
+        // 2303 and the run of turn-end records above the last real message
+        server.seqs = Array.from({ length: 2303 }, (_, i) => i + 1);
+        const state = await scanToEnd('s5');
+        expect(state.entries).toHaveLength(23);
+        expect(JSON.parse(server.kv!.value)).toMatchObject({ lowSeq: 1, highSeq: 2303 });
     });
 
     it('folds in an index another device saved meanwhile', async () => {

@@ -121,6 +121,9 @@ async function save(sessionId: string, scan: Scan, collector: OutputCollector) {
 
 async function run(sessionId: string, scan: Scan) {
     const active = () => scan.listeners.size > 0;
+    // Busy from the start: between reading the saved index and knowing
+    // whether anything is missing, the panel shouldn't flash "nothing here".
+    publish(scan, { scanning: true });
     const credentials = sync.getCredentials();
     const collector = collectorFor(sessionId);
     // Reopened in this app run: continue from what is already in memory.
@@ -148,7 +151,7 @@ async function run(sessionId: string, scan: Scan) {
     while (active() && newestSeq === null) {
         const page = await sync.fetchMessagesForScan(sessionId, { limit: 1 });
         if (page) {
-            newestSeq = page.messages[0]?.seq ?? 0;
+            newestSeq = page.maxSeq ?? 0;
         } else {
             await sleep(RETRY_DELAY_MS);
         }
@@ -159,9 +162,6 @@ async function run(sessionId: string, scan: Scan) {
         scan.lowSeq = newestSeq + 1;
         scan.highSeq = newestSeq;
     }
-    const needsWork = scan.highSeq < newestSeq || scan.lowSeq > 1;
-    if (!needsWork) return;
-    publish(scan, { scanning: true });
 
     // 3. Messages newer than the index (usually one short page).
     while (active() && scan.highSeq < newestSeq) {
@@ -171,7 +171,7 @@ async function run(sessionId: string, scan: Scan) {
             continue;
         }
         collector.addNormalized(page.messages);
-        const top = page.messages.reduce((max, m) => Math.max(max, m.seq), scan.highSeq);
+        const top = Math.max(page.maxSeq ?? scan.highSeq, scan.highSeq);
         scan.highSeq = page.hasMore ? top : Math.max(top, newestSeq);
         publish(scan, { entries: collector.toEntries() });
         await save(sessionId, scan, collector);
@@ -188,16 +188,23 @@ async function run(sessionId: string, scan: Scan) {
             if (before <= 1) break;
             windows.push(before);
         }
-        const pages = await Promise.all(windows.map((before) => sync.fetchMessagesForScan(sessionId, { beforeSeq: before, limit: PAGE_SIZE })));
+        // Each page is shown as soon as it arrives (merging is order-free),
+        // so the newest page doesn't wait for the other three.
+        const pages = await Promise.all(windows.map((before) => sync.fetchMessagesForScan(sessionId, { beforeSeq: before, limit: PAGE_SIZE })
+            .then((page) => {
+                if (page && active()) {
+                    collector.addNormalized(page.messages);
+                    publish(scan, { entries: collector.toEntries() });
+                }
+                return page;
+            })));
         // Only advance through the leading run of pages that loaded, so a
         // failed page in the middle is fetched again next round.
         let reachedStart = false;
         let low = scan.lowSeq;
         for (const page of pages) {
             if (!page) break;
-            collector.addNormalized(page.messages);
-            const pageLow = page.messages.reduce((min, m) => Math.min(min, m.seq), low);
-            low = Math.min(low, pageLow);
+            if (page.minSeq !== null) low = Math.min(low, page.minSeq);
             if (!page.hasMore) {
                 reachedStart = true;
                 break;
