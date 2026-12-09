@@ -1,5 +1,11 @@
 # Changelog
 
+## Version 96 - 2026-12-09
+
+Session outputs no longer miss prototypes from earlier in a conversation.
+
+- Session outputs: 1.3.76 skipped large messages to scan faster, which also dropped links that came in the same message as a long command, and every inline preview page. The list now scans the small messages first, so most entries still show up quickly, then reads the large ones in the background and adds what they contain. Lists built by the previous version are completed the same way the next time they are opened.
+
 ## Version 95 - 2026-12-09
 
 Building the session outputs list downloads far less and no longer slows down other sessions.
