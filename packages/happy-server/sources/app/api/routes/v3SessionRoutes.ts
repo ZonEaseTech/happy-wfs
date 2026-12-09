@@ -332,13 +332,17 @@ export function v3SessionRoutes(app: Fastify) {
             querystring: z.object({
                 from_seq: z.coerce.number().int().min(0),
                 to_seq: z.coerce.number().int().min(1),
-                max_bytes: z.coerce.number().int().min(1024).max(1024 * 1024).default(32 * 1024),
+                // Stored-size window: max_bytes (inclusive) for the quick pass
+                // over small records, min_bytes (exclusive) for the follow-up
+                // pass that fetches only the large ones. Either may be omitted.
+                max_bytes: z.coerce.number().int().min(1).optional(),
+                min_bytes: z.coerce.number().int().min(0).optional(),
             }),
         },
     }, async (request, reply) => {
         const userId = request.userId;
         const { sessionId } = request.params;
-        const { from_seq, to_seq, max_bytes } = request.query;
+        const { from_seq, to_seq, max_bytes, min_bytes } = request.query;
 
         if (to_seq <= from_seq || to_seq - from_seq > SCAN_MAX_RANGE) {
             return reply.code(400).send({ error: `Range must cover 1..${SCAN_MAX_RANGE} seqs` });
@@ -366,7 +370,8 @@ export function v3SessionRoutes(app: Fastify) {
             WHERE "sessionId" = ${sessionId}
               AND "seq" >= ${from_seq}
               AND "seq" < ${to_seq}
-              AND pg_column_size("content") <= ${max_bytes}
+              AND pg_column_size("content") <= ${max_bytes ?? 2147483647}
+              AND pg_column_size("content") > ${min_bytes ?? -1}
             ORDER BY "seq" DESC
         `;
 
