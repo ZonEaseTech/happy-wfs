@@ -1,5 +1,11 @@
 # Changelog
 
+## Version 99 - 2026-12-10
+
+Links in AI replies show their address again.
+
+- Sessions: when the AI gives you a link, it now writes a short title followed by the full address, so you can see where it goes and copy it, instead of a clickable title that hides the address. If you or the project ask for a particular link style, that still wins.
+
 ## Version 98 - 2026-12-09
 
 Session outputs lists that came out incomplete are rebuilt.

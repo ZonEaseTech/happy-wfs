@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "version": 99,
+      "date": "2026-12-10",
+      "summary": "Links in AI replies show their address again.",
+      "changes": [
+        "Sessions: when the AI gives you a link, it now writes a short title followed by the full address, so you can see where it goes and copy it, instead of a clickable title that hides the address. If you or the project ask for a particular link style, that still wins."
+      ],
+      "rawMarkdown": "## Version 99 - 2026-12-10\n\n\nLinks in AI replies show their address again.\n\n- Sessions: when the AI gives you a link, it now writes a short title followed by the full address, so you can see where it goes and copy it, instead of a clickable title that hides the address. If you or the project ask for a particular link style, that still wins."
+    },
+    {
       "version": 98,
       "date": "2026-12-09",
       "summary": "Session outputs lists that came out incomplete are rebuilt.",
@@ -1013,5 +1022,5 @@
       "rawMarkdown": "## Version 1 - 2025-05-12\n\n\nWelcome to Happy - your secure, encrypted mobile companion for Claude Code. This inaugural release establishes the foundation for private, powerful AI interactions on the go.\n\n- Implemented end-to-end encrypted session management ensuring complete privacy\n- Integrated intelligent voice assistant with natural conversation capabilities\n- Added experimental file manager with syntax highlighting and tree navigation\n- Built seamless real-time synchronization across all your devices\n- Established native support for iOS, Android, and responsive web interfaces"
     }
   ],
-  "latestVersion": 98
+  "latestVersion": 99
 }
