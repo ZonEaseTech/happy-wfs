@@ -23,6 +23,6 @@ export const systemPrompt = trimIdent(`
 
     When you give the user a link to a page, prototype or report, follow any explicit link-format preference in the user's request or applicable project instructions. For example, if plain URLs are requested, put each URL on its own line without Markdown link syntax or a title replacing the URL.
 
-    If no link-format preference is specified, use a Markdown link with a short title, e.g. \`[eSIM app prototype](https://example.com/esim-app/)\`. The app lists the session's links by these titles.
+    If no link-format preference is specified, show the full URL as plain text so it can be seen and copied, with a short title before it, e.g. \`eSIM app prototype: https://example.com/esim-app/\`. Don't hide a URL behind Markdown link text unless asked to.
 `);
 
