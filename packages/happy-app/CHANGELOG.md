@@ -1,5 +1,13 @@
 # Changelog
 
+## Version 100 - 2026-12-10
+
+Permission modes are down to two, and neither asks for approval.
+
+- Sessions: the permission mode menu, Shift+Tab, new sessions and profile defaults offer only Privileged and YOLO for Claude (Safe YOLO and YOLO for Codex and Gemini). Default, Accept Edits, Plan and Read Only are gone.
+- Sessions that were on a removed mode now run as Privileged (YOLO for Codex, Gemini and Cursor), and so do messages sent from shared sessions and public share links.
+- Permission prompts no longer offer "Yes, allow all edits", which used to switch the session into Accept Edits.
+
 ## Version 99 - 2026-12-10
 
 Links in AI replies show their address again.

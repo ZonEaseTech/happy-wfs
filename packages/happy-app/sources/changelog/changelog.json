@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "version": 100,
+      "date": "2026-12-10",
+      "summary": "Permission modes are down to two, and neither asks for approval.",
+      "changes": [
+        "Sessions: the permission mode menu, Shift+Tab, new sessions and profile defaults offer only Privileged and YOLO for Claude (Safe YOLO and YOLO for Codex and Gemini). Default, Accept Edits, Plan and Read Only are gone.",
+        "Sessions that were on a removed mode now run as Privileged (YOLO for Codex, Gemini and Cursor), and so do messages sent from shared sessions and public share links.",
+        "Permission prompts no longer offer \"Yes, allow all edits\", which used to switch the session into Accept Edits."
+      ],
+      "rawMarkdown": "## Version 100 - 2026-12-10\n\n\nPermission modes are down to two, and neither asks for approval.\n\n- Sessions: the permission mode menu, Shift+Tab, new sessions and profile defaults offer only Privileged and YOLO for Claude (Safe YOLO and YOLO for Codex and Gemini). Default, Accept Edits, Plan and Read Only are gone.\n- Sessions that were on a removed mode now run as Privileged (YOLO for Codex, Gemini and Cursor), and so do messages sent from shared sessions and public share links.\n- Permission prompts no longer offer \"Yes, allow all edits\", which used to switch the session into Accept Edits."
+    },
+    {
       "version": 99,
       "date": "2026-12-10",
       "summary": "Links in AI replies show their address again.",
@@ -1022,5 +1033,5 @@
       "rawMarkdown": "## Version 1 - 2025-05-12\n\n\nWelcome to Happy - your secure, encrypted mobile companion for Claude Code. This inaugural release establishes the foundation for private, powerful AI interactions on the go.\n\n- Implemented end-to-end encrypted session management ensuring complete privacy\n- Integrated intelligent voice assistant with natural conversation capabilities\n- Added experimental file manager with syntax highlighting and tree navigation\n- Built seamless real-time synchronization across all your devices\n- Established native support for iOS, Android, and responsive web interfaces"
     }
   ],
-  "latestVersion": 99
+  "latestVersion": 100
 }
