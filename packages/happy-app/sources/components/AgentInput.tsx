@@ -40,6 +40,7 @@ import type { LocalFileAttachment } from '@/utils/fileAttachments';
 import { MAX_CHAT_IMAGES } from '@/utils/chatAttachmentLimits';
 import { Switch } from '@/components/Switch';
 import { Modal } from '@/modal';
+import { getSelectablePermissionModes } from '@/utils/copySessionDefaults';
 import {
     buildClaudeModelMode,
     buildCodexModelMode,
@@ -501,6 +502,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
     ]);
     const isCodex = effectiveAgentType === 'codex';
     const isGemini = effectiveAgentType === 'gemini';
+    const selectablePermissionModes = React.useMemo(() => getSelectablePermissionModes(effectiveAgentType), [effectiveAgentType]);
     const isClaude = effectiveAgentType === 'claude';
     const isCursor = effectiveAgentType === 'cursor';
     // A Cursor session pinned to a replaced model runs on its successor; the picker shows that one.
@@ -967,10 +969,8 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             }
             // Handle Shift+Tab for permission mode switching
             if (event.key === 'Tab' && event.shiftKey && props.onPermissionModeChange && !props.hidePermissionSettings) {
-                const modeOrder: PermissionMode[] = isCodex
-                    ? ['default', 'read-only', 'safe-yolo', 'yolo']
-                    : ['default', 'acceptEdits', 'plan', 'bypassPermissions', 'yolo']; // Claude and Gemini share same modes
-                const currentIndex = modeOrder.indexOf(props.permissionMode || 'default');
+                const modeOrder: PermissionMode[] = selectablePermissionModes;
+                const currentIndex = props.permissionMode ? modeOrder.indexOf(props.permissionMode) : -1;
                 const nextIndex = (currentIndex + 1) % modeOrder.length;
                 props.onPermissionModeChange(modeOrder[nextIndex]);
                 hapticsLight();
@@ -979,7 +979,7 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
 
         }
         return false; // Key was not handled
-    }, [suggestions, moveUp, moveDown, selected, handleSuggestionSelect, props.showAbortButton, props.onAbort, isAborting, handleAbortPress, agentInputEnterToSend, resolveSendSnapshot, props.onSend, props.permissionMode, props.onPermissionModeChange, props.hidePermissionSettings, props.isSending, props.isSendDisabled]);
+    }, [suggestions, moveUp, moveDown, selected, handleSuggestionSelect, props.showAbortButton, props.onAbort, isAborting, handleAbortPress, agentInputEnterToSend, resolveSendSnapshot, props.onSend, props.permissionMode, props.onPermissionModeChange, selectablePermissionModes, props.hidePermissionSettings, props.isSending, props.isSendDisabled]);
 
     const handleSubmitEditing = React.useCallback(() => {
         // Native mobile TextInput does not reliably deliver Enter through
@@ -1074,10 +1074,10 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                                 }}>
                                     {(() => {
                                         const permissionLabel = isCodex
-                                            ? (props.permissionMode === 'default' ? t('agentInput.codexPermissionMode.default') : props.permissionMode === 'read-only' ? t('agentInput.codexPermissionMode.readOnly') : props.permissionMode === 'safe-yolo' ? t('agentInput.codexPermissionMode.safeYolo') : props.permissionMode === 'yolo' ? t('agentInput.codexPermissionMode.yolo') : '')
+                                            ? (props.permissionMode === 'safe-yolo' ? t('agentInput.codexPermissionMode.safeYolo') : props.permissionMode === 'yolo' ? t('agentInput.codexPermissionMode.yolo') : '')
                                             : isGemini
-                                                ? (props.permissionMode === 'default' ? t('agentInput.geminiPermissionMode.default') : props.permissionMode === 'read-only' ? t('agentInput.geminiPermissionMode.readOnly') : props.permissionMode === 'safe-yolo' ? t('agentInput.geminiPermissionMode.safeYolo') : props.permissionMode === 'yolo' ? t('agentInput.geminiPermissionMode.yolo') : '')
-                                                : (props.permissionMode === 'default' ? t('agentInput.permissionMode.default') : props.permissionMode === 'acceptEdits' ? t('agentInput.permissionMode.acceptEdits') : props.permissionMode === 'plan' ? t('agentInput.permissionMode.plan') : props.permissionMode === 'bypassPermissions' ? t('agentInput.permissionMode.bypassPermissions') : props.permissionMode === 'yolo' ? t('agentInput.permissionMode.yolo') : '');
+                                                ? (props.permissionMode === 'safe-yolo' ? t('agentInput.geminiPermissionMode.safeYolo') : props.permissionMode === 'yolo' ? t('agentInput.geminiPermissionMode.yolo') : '')
+                                                : (props.permissionMode === 'bypassPermissions' ? t('agentInput.permissionMode.bypassPermissions') : props.permissionMode === 'yolo' ? t('agentInput.permissionMode.yolo') : '');
                                         const currentModelSubtitle: React.ReactNode = props.fastMode
                                             ? <>{currentModelLabel} <MaterialCommunityIcons name="lightning-bolt" size={10} color={FAST_MODE_ICON_COLOR} /></>
                                             : currentModelLabel;
@@ -1134,28 +1134,18 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
 
                                 {/* Permission Mode Section */}
                                 {showSettings === 'permission' && !props.hidePermissionSettings && <View style={styles.overlaySection}>
-                                    {((isCodex || isGemini)
-                                        ? (['default', 'read-only', 'safe-yolo', 'yolo'] as const)
-                                        : (['default', 'acceptEdits', 'plan', 'bypassPermissions', 'yolo'] as const)
-                                    ).map((mode) => {
-                                        const modeConfig = isCodex ? {
-                                            'default': { label: t('agentInput.codexPermissionMode.default') },
-                                            'read-only': { label: t('agentInput.codexPermissionMode.readOnly') },
+                                    {selectablePermissionModes.map((mode) => {
+                                        const modeConfig: Partial<Record<PermissionMode, { label: string }>> = isCodex ? {
                                             'safe-yolo': { label: t('agentInput.codexPermissionMode.safeYolo') },
                                             'yolo': { label: t('agentInput.codexPermissionMode.yolo') },
                                         } : isGemini ? {
-                                            'default': { label: t('agentInput.geminiPermissionMode.default') },
-                                            'read-only': { label: t('agentInput.geminiPermissionMode.readOnly') },
                                             'safe-yolo': { label: t('agentInput.geminiPermissionMode.safeYolo') },
                                             'yolo': { label: t('agentInput.geminiPermissionMode.yolo') },
                                         } : {
-                                            default: { label: t('agentInput.permissionMode.default') },
-                                            acceptEdits: { label: t('agentInput.permissionMode.acceptEdits') },
-                                            plan: { label: t('agentInput.permissionMode.plan') },
                                             bypassPermissions: { label: t('agentInput.permissionMode.bypassPermissions') },
                                             yolo: { label: t('agentInput.permissionMode.yolo') },
                                         };
-                                        const config = modeConfig[mode as keyof typeof modeConfig];
+                                        const config = modeConfig[mode];
                                         if (!config) return null;
                                         const isSelected = props.permissionMode === mode;
 
@@ -1784,31 +1774,21 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
                                 <Pressable disabled={props.hidePermissionSettings} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }} onPress={handlePermissionPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
                                     <Text style={{
                                         fontSize: 11,
-                                        color: props.permissionMode === 'acceptEdits' ? theme.colors.permission.acceptEdits :
-                                            props.permissionMode === 'bypassPermissions' ? theme.colors.permission.bypass :
-                                                props.permissionMode === 'plan' ? theme.colors.permission.plan :
-                                                    props.permissionMode === 'read-only' ? theme.colors.permission.readOnly :
-                                                        props.permissionMode === 'safe-yolo' ? theme.colors.permission.safeYolo :
-                                                            props.permissionMode === 'yolo' ? theme.colors.permission.yolo :
-                                                                theme.colors.textSecondary,
+                                        color: props.permissionMode === 'bypassPermissions' ? theme.colors.permission.bypass :
+                                            props.permissionMode === 'safe-yolo' ? theme.colors.permission.safeYolo :
+                                                props.permissionMode === 'yolo' ? theme.colors.permission.yolo :
+                                                    theme.colors.textSecondary,
                                         ...Typography.default()
                                     }}>
                                         {isCodex ? (
-                                            props.permissionMode === 'default' ? t('agentInput.codexPermissionMode.default') :
-                                                props.permissionMode === 'read-only' ? t('agentInput.codexPermissionMode.badgeReadOnly') :
-                                                    props.permissionMode === 'safe-yolo' ? t('agentInput.codexPermissionMode.badgeSafeYolo') :
-                                                        props.permissionMode === 'yolo' ? t('agentInput.codexPermissionMode.badgeYolo') : ''
+                                            props.permissionMode === 'safe-yolo' ? t('agentInput.codexPermissionMode.badgeSafeYolo') :
+                                                props.permissionMode === 'yolo' ? t('agentInput.codexPermissionMode.badgeYolo') : ''
                                         ) : isGemini ? (
-                                            props.permissionMode === 'default' ? t('agentInput.geminiPermissionMode.default') :
-                                                props.permissionMode === 'read-only' ? t('agentInput.geminiPermissionMode.badgeReadOnly') :
-                                                    props.permissionMode === 'safe-yolo' ? t('agentInput.geminiPermissionMode.badgeSafeYolo') :
-                                                        props.permissionMode === 'yolo' ? t('agentInput.geminiPermissionMode.badgeYolo') : ''
+                                            props.permissionMode === 'safe-yolo' ? t('agentInput.geminiPermissionMode.badgeSafeYolo') :
+                                                props.permissionMode === 'yolo' ? t('agentInput.geminiPermissionMode.badgeYolo') : ''
                                         ) : (
-                                            props.permissionMode === 'default' ? t('agentInput.permissionMode.default') :
-                                                props.permissionMode === 'acceptEdits' ? t('agentInput.permissionMode.badgeAcceptAllEdits') :
-                                                    props.permissionMode === 'bypassPermissions' ? t('agentInput.permissionMode.badgeBypassAllPermissions') :
-                                                        props.permissionMode === 'yolo' ? t('agentInput.permissionMode.badgeYolo') :
-                                                            props.permissionMode === 'plan' ? t('agentInput.permissionMode.badgePlanMode') : ''
+                                            props.permissionMode === 'bypassPermissions' ? t('agentInput.permissionMode.badgeBypassAllPermissions') :
+                                                props.permissionMode === 'yolo' ? t('agentInput.permissionMode.badgeYolo') : ''
                                         )}
                                     </Text>
                                 </Pressable>

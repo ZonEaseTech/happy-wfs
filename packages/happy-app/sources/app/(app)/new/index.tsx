@@ -49,6 +49,7 @@ import { ActionMenuModal } from '@/components/ActionMenuModal';
 import type { ActionMenuItem } from '@/components/ActionMenu';
 import { MODEL_MODE_DEFAULT, isModelModeForAgent } from 'happy-wire';
 import { getInitialNewSessionAgentType, getInitialNewSessionModelMode, getInitialNewSessionPermissionMode } from '@/utils/newSessionDefaults';
+import { getSelectablePermissionModes, getYoloPermissionMode } from '@/utils/copySessionDefaults';
 import { FolderPickerSheet } from '@/components/FolderPickerSheet';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { handleImagePasteEvent } from '@/utils/imagePaste';
@@ -452,6 +453,13 @@ function NewSessionWizard() {
     const applyManualPermissionMode = React.useCallback((mode: PermissionMode) => {
         setPermissionMode(mode);
     }, []);
+    // Only two modes per agent; switching agent can leave one the new agent lacks
+    // (Claude's Privileged on Codex), so fall back to that agent's skip-all mode.
+    React.useEffect(() => {
+        if (!getSelectablePermissionModes(agentType).includes(permissionMode)) {
+            setPermissionMode(getYoloPermissionMode(agentType));
+        }
+    }, [agentType, permissionMode]);
     const applyManualModelMode = React.useCallback((mode: ModelMode) => {
         manualModelModeByAgentRef.current[agentType] = mode;
         setModelMode(mode);

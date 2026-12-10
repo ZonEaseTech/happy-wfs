@@ -18,7 +18,7 @@ import {
 import { getSendConfirmation, getVoiceProvider } from '@/sync/voiceConfig';
 import { showSendConfirmation } from './SendConfirmationModal';
 import { MODEL_MODES } from 'happy-wire';
-import { getSessionPermissionMode } from '@/utils/copySessionDefaults';
+import { getSelectablePermissionModes, getSessionPermissionMode } from '@/utils/copySessionDefaults';
 
 function getLatestAssistantReplyFromCurrentSession(maxChars: number): string | null {
     const sessionId = getCurrentRealtimeSessionId();
@@ -317,11 +317,13 @@ export const realtimeClientTools = {
 
         try {
             if (setting === 'permissionMode') {
-                const validModes = ['default', 'acceptEdits', 'bypassPermissions', 'plan', 'read-only', 'safe-yolo', 'yolo'] as const;
-                if (!validModes.includes(value as any)) {
+                const session = storage.getState().sessions[sessionId];
+                const validModes = getSelectablePermissionModes(session?.metadata?.flavor);
+                const mode = validModes.find((m) => m === value);
+                if (!mode) {
                     return `error (invalid permission mode. Valid modes: ${validModes.join(', ')})`;
                 }
-                storage.getState().updateSessionPermissionMode(sessionId, value as typeof validModes[number]);
+                storage.getState().updateSessionPermissionMode(sessionId, mode);
                 return `Permission mode changed to "${value}".`;
             }
 

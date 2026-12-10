@@ -11,6 +11,7 @@ import { SessionTypeSelector } from '@/components/SessionTypeSelector';
 import { ItemGroup } from '@/components/ItemGroup';
 import { Item } from '@/components/Item';
 import { getBuiltInProfileDocumentation } from '@/sync/profileUtils';
+import { getSelectablePermissionModes } from '@/utils/copySessionDefaults';
 import { useEnvironmentVariables, extractEnvVarReferences } from '@/hooks/useEnvironmentVariables';
 import { EnvironmentVariablesList } from '@/components/EnvironmentVariablesList';
 
@@ -57,7 +58,7 @@ export function ProfileEditForm({
     const [useStartupScript, setUseStartupScript] = React.useState(!!profile.startupBashScript);
     const [startupScript, setStartupScript] = React.useState(profile.startupBashScript || '');
     const [defaultSessionType, setDefaultSessionType] = React.useState<'simple' | 'worktree'>(profile.defaultSessionType || 'simple');
-    const [defaultPermissionMode, setDefaultPermissionMode] = React.useState<PermissionMode>((profile.defaultPermissionMode as PermissionMode) || 'default');
+    const [defaultPermissionMode, setDefaultPermissionMode] = React.useState<PermissionMode>((profile.defaultPermissionMode as PermissionMode) || 'yolo');
     const [agentType, setAgentType] = React.useState<'claude' | 'codex' | 'gemini'>(() => {
         if (profile.compatibility.claude && !profile.compatibility.codex) return 'claude';
         if (profile.compatibility.codex && !profile.compatibility.claude) return 'codex';
@@ -67,12 +68,8 @@ export function ProfileEditForm({
 
     // Reset permission mode when agent type changes if current mode is invalid
     React.useEffect(() => {
-        const claudeModes: PermissionMode[] = ['default', 'acceptEdits', 'plan', 'bypassPermissions', 'yolo'];
-        const codexModes: PermissionMode[] = ['default', 'read-only', 'safe-yolo', 'yolo'];
-        const validModes = agentType === 'codex' ? codexModes : claudeModes;
-
-        if (!validModes.includes(defaultPermissionMode)) {
-            setDefaultPermissionMode('default');
+        if (!getSelectablePermissionModes(agentType).includes(defaultPermissionMode)) {
+            setDefaultPermissionMode('yolo');
         }
     }, [agentType, defaultPermissionMode]);
 
@@ -242,15 +239,10 @@ export function ProfileEditForm({
                         Default Permission Mode
                     </Text>
                     <ItemGroup title="">
-                        {(agentType === 'codex' ? [
-                            { value: 'default' as PermissionMode, label: 'Default', description: 'Ask for permissions', icon: 'shield-outline' },
-                            { value: 'read-only' as PermissionMode, label: 'Read Only', description: 'No file modifications', icon: 'eye-outline' },
+                        {((agentType === 'codex' || agentType === 'gemini') ? [
                             { value: 'safe-yolo' as PermissionMode, label: 'Safe YOLO', description: 'Auto-approve safe operations', icon: 'shield-checkmark-outline' },
                             { value: 'yolo' as PermissionMode, label: 'YOLO', description: 'No confirmations at all', icon: 'warning-outline' },
                         ] : [
-                            { value: 'default' as PermissionMode, label: 'Default', description: 'Ask for permissions', icon: 'shield-outline' },
-                            { value: 'acceptEdits' as PermissionMode, label: 'Accept Edits', description: 'Auto-approve edits', icon: 'checkmark-outline' },
-                            { value: 'plan' as PermissionMode, label: 'Plan', description: 'Plan before executing', icon: 'list-outline' },
                             { value: 'bypassPermissions' as PermissionMode, label: 'Bypass Permissions', description: 'Skip all permissions', icon: 'flash-outline' },
                             { value: 'yolo' as PermissionMode, label: 'YOLO', description: 'No confirmations at all', icon: 'warning-outline' },
                         ]).map((option, index, array) => (

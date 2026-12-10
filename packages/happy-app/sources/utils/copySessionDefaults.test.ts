@@ -49,15 +49,24 @@ describe('YOLO defaults for copied and shared sessions', () => {
         expect(getYoloPermissionMode('cursor')).toBe('yolo');
     });
 
-    it('falls back to YOLO in a session shared with you, and to default in your own', () => {
-        const shared = { accessLevel: 'edit' as const, metadata: { flavor: 'codex' } as any, permissionMode: undefined };
+    it('falls back to the skip-all mode when no mode is picked, shared or not', () => {
+        const shared = { metadata: { flavor: 'codex' } as any, permissionMode: undefined };
         expect(getSessionPermissionMode(shared)).toBe('yolo');
         expect(getSessionPermissionMode({ ...shared, metadata: { flavor: 'claude' } as any })).toBe('bypassPermissions');
-        expect(getSessionPermissionMode({ ...shared, accessLevel: undefined })).toBe('default');
+        expect(getSessionPermissionMode({ ...shared, metadata: null })).toBe('bypassPermissions');
     });
 
-    it('keeps a mode you picked yourself, shared or not', () => {
-        expect(getSessionPermissionMode({ accessLevel: 'edit', metadata: null, permissionMode: 'plan' })).toBe('plan');
-        expect(getSessionPermissionMode({ accessLevel: undefined, metadata: null, permissionMode: 'acceptEdits' })).toBe('acceptEdits');
+    it('keeps a selectable mode you picked', () => {
+        expect(getSessionPermissionMode({ metadata: null, permissionMode: 'yolo' })).toBe('yolo');
+        expect(getSessionPermissionMode({ metadata: { flavor: 'claude' } as any, permissionMode: 'bypassPermissions' })).toBe('bypassPermissions');
+        expect(getSessionPermissionMode({ metadata: { flavor: 'codex' } as any, permissionMode: 'safe-yolo' })).toBe('safe-yolo');
+    });
+
+    it('maps removed modes (Default, Accept Edits, Plan, Read Only) to the skip-all mode', () => {
+        expect(getSessionPermissionMode({ metadata: null, permissionMode: 'default' })).toBe('bypassPermissions');
+        expect(getSessionPermissionMode({ metadata: null, permissionMode: 'plan' })).toBe('bypassPermissions');
+        expect(getSessionPermissionMode({ metadata: { flavor: 'claude' } as any, permissionMode: 'acceptEdits' })).toBe('bypassPermissions');
+        expect(getSessionPermissionMode({ metadata: { flavor: 'codex' } as any, permissionMode: 'read-only' })).toBe('yolo');
+        expect(getSessionPermissionMode({ metadata: { flavor: 'codex' } as any, permissionMode: 'bypassPermissions' })).toBe('yolo');
     });
 });

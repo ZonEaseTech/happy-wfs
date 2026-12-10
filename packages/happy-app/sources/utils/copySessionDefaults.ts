@@ -11,19 +11,30 @@ export const CLAUDE_COPY_SESSION_MODEL_MODE = 'claude-opus-5-5[1m]' satisfies Mo
 /**
  * Skip-all-permissions mode for an agent: Claude calls it `bypassPermissions`,
  * Codex, Gemini and Cursor call it `yolo`. Copied and resumed sessions start
- * here, and so do sessions shared with you until you pick a mode yourself.
+ * here, and so does any session until you pick a mode yourself.
  */
 export function getYoloPermissionMode(agent: string | null | undefined): NonNullable<Session['permissionMode']> {
     return !agent || agent === 'claude' ? 'bypassPermissions' : 'yolo';
 }
 
 /**
- * The permission mode a message goes out with. Your own sessions fall back to
- * `default`; a session someone shared with you falls back to YOLO, so your
- * messages don't stall on approval prompts in their session.
+ * The only permission modes the app offers. Claude (and Cursor) get Privileged
+ * (`bypassPermissions`) and YOLO; Codex and Gemini have no `bypassPermissions`,
+ * so they get Safe YOLO and YOLO.
  */
-export function getSessionPermissionMode(session: Pick<Session, 'permissionMode' | 'accessLevel' | 'metadata'>): NonNullable<Session['permissionMode']> {
-    return session.permissionMode || (session.accessLevel ? getYoloPermissionMode(session.metadata?.flavor) : 'default');
+export function getSelectablePermissionModes(agent: string | null | undefined): NonNullable<Session['permissionMode']>[] {
+    return agent === 'codex' || agent === 'gemini' ? ['safe-yolo', 'yolo'] : ['bypassPermissions', 'yolo'];
+}
+
+/**
+ * The permission mode a session shows and its messages go out with. Anything
+ * outside the selectable modes (unset, or an old Default / Accept Edits / Plan /
+ * Read Only choice) falls back to the agent's skip-all-permissions mode.
+ */
+export function getSessionPermissionMode(session: Pick<Session, 'permissionMode' | 'metadata'>): NonNullable<Session['permissionMode']> {
+    const flavor = session.metadata?.flavor;
+    const mode = session.permissionMode;
+    return mode && getSelectablePermissionModes(flavor).includes(mode) ? mode : getYoloPermissionMode(flavor);
 }
 
 export function getCopyToAgentModelMode(targetAgent: CopyTargetAgent): ModelMode {

@@ -5,6 +5,7 @@ import { sessionAllow, sessionDeny } from '@/sync/ops';
 import { useUnistyles } from 'react-native-unistyles';
 import { storage, getSession } from '@/sync/storage';
 import { t } from '@/text';
+import { getSessionPermissionMode } from '@/utils/copySessionDefaults';
 
 interface PermissionFooterProps {
     permission: {
@@ -24,22 +25,20 @@ interface PermissionFooterProps {
 export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, sessionId, toolName, toolInput, metadata }) => {
     const { theme } = useUnistyles();
     const [loadingButton, setLoadingButton] = useState<'allow' | 'deny' | 'abort' | null>(null);
-    const [loadingAllEdits, setLoadingAllEdits] = useState(false);
     const [loadingForSession, setLoadingForSession] = useState(false);
     const [loadingAllTools, setLoadingAllTools] = useState(false);
     
     // Check if this is a Codex session - check both metadata.flavor and tool name prefix
     const isCodex = metadata?.flavor === 'codex' || toolName.startsWith('Codex');
-    const getCurrentClaudeMode = (): 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan' | undefined => {
-        const mode = getSession(sessionId)?.permissionMode;
-        if (mode === 'default' || mode === 'acceptEdits' || mode === 'bypassPermissions' || mode === 'plan') {
-            return mode;
-        }
-        return undefined;
+    // Only Privileged travels back as a Claude mode; YOLO (not a Claude SDK mode)
+    // sends nothing, so the CLI resumes the mode it had before planning.
+    const getCurrentClaudeMode = (): 'bypassPermissions' | undefined => {
+        const session = getSession(sessionId);
+        return session && getSessionPermissionMode(session) === 'bypassPermissions' ? 'bypassPermissions' : undefined;
     };
 
     const handleApprove = async () => {
-        if (permission.status !== 'pending' || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools) return;
+        if (permission.status !== 'pending' || loadingButton !== null || loadingForSession || loadingAllTools) return;
 
         setLoadingButton('allow');
         try {
@@ -54,23 +53,8 @@ export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, 
         }
     };
 
-    const handleApproveAllEdits = async () => {
-        if (permission.status !== 'pending' || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools) return;
-
-        setLoadingAllEdits(true);
-        try {
-            await sessionAllow(sessionId, permission.id, 'acceptEdits');
-            // Update the session permission mode to 'acceptEdits' for future permissions
-            storage.getState().updateSessionPermissionMode(sessionId, 'acceptEdits');
-        } catch (error) {
-            console.error('Failed to approve all edits:', error);
-        } finally {
-            setLoadingAllEdits(false);
-        }
-    };
-
     const handleApproveForSession = async () => {
-        if (permission.status !== 'pending' || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools || !toolName) return;
+        if (permission.status !== 'pending' || loadingButton !== null || loadingForSession || loadingAllTools || !toolName) return;
 
         setLoadingForSession(true);
         try {
@@ -90,7 +74,7 @@ export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, 
     };
 
     const handleDeny = async () => {
-        if (permission.status !== 'pending' || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools) return;
+        if (permission.status !== 'pending' || loadingButton !== null || loadingForSession || loadingAllTools) return;
 
         setLoadingButton('deny');
         try {
@@ -158,7 +142,7 @@ export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, 
     };
 
     const handleApproveAllTools = async () => {
-        if (permission.status !== 'pending' || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools) return;
+        if (permission.status !== 'pending' || loadingButton !== null || loadingForSession || loadingAllTools) return;
 
         setLoadingAllTools(true);
         try {
@@ -437,7 +421,7 @@ export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, 
                         (isDenied || isApprovedViaAllEdits || isApprovedForSession || isApprovedViaAllTools) && styles.buttonInactive
                     ]}
                     onPress={handleApprove}
-                    disabled={!isPending || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools}
+                    disabled={!isPending || loadingButton !== null || loadingForSession || loadingAllTools}
                     activeOpacity={isPending ? 0.7 : 1}
                 >
                     {loadingButton === 'allow' && isPending ? (
@@ -457,37 +441,6 @@ export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, 
                     )}
                 </TouchableOpacity>
 
-                {/* Allow All Edits button - only show for Edit and MultiEdit tools */}
-                {(toolName === 'Edit' || toolName === 'MultiEdit' || toolName === 'Write' || toolName === 'NotebookEdit' || toolName === 'exit_plan_mode' || toolName === 'ExitPlanMode') && (
-                    <TouchableOpacity
-                        style={[
-                            styles.button,
-                            isPending && styles.buttonAllowAll,
-                            isApprovedViaAllEdits && styles.buttonSelected,
-                            (isDenied || isApprovedViaAllow || isApprovedForSession || isApprovedViaAllTools) && styles.buttonInactive
-                        ]}
-                        onPress={handleApproveAllEdits}
-                        disabled={!isPending || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools}
-                        activeOpacity={isPending ? 0.7 : 1}
-                    >
-                        {loadingAllEdits && isPending ? (
-                            <View style={[styles.buttonContent, { width: 40, height: 20, justifyContent: 'center' }]}>
-                                <ActivityIndicator size={Platform.OS === 'ios' ? "small" : 14 as any} color={styles.loadingIndicatorAllowAll.color} />
-                            </View>
-                        ) : (
-                            <View style={styles.buttonContent}>
-                                <Text style={[
-                                    styles.buttonText,
-                                    isPending && styles.buttonTextAllowAll,
-                                    isApprovedViaAllEdits && styles.buttonTextSelected
-                                ]} numberOfLines={1} ellipsizeMode="tail">
-                                    {t('claude.permissions.yesAllowAllEdits')}
-                                </Text>
-                            </View>
-                        )}
-                    </TouchableOpacity>
-                )}
-
                 {/* Allow for session button - only show for non-edit, non-exit-plan tools */}
                 {toolName && toolName !== 'Edit' && toolName !== 'MultiEdit' && toolName !== 'Write' && toolName !== 'NotebookEdit' && toolName !== 'exit_plan_mode' && toolName !== 'ExitPlanMode' && (
                     <TouchableOpacity
@@ -498,7 +451,7 @@ export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, 
                             (isDenied || isApprovedViaAllow || isApprovedViaAllEdits || isApprovedViaAllTools) && styles.buttonInactive
                         ]}
                         onPress={handleApproveForSession}
-                        disabled={!isPending || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools}
+                        disabled={!isPending || loadingButton !== null || loadingForSession || loadingAllTools}
                         activeOpacity={isPending ? 0.7 : 1}
                     >
                         {loadingForSession && isPending ? (
@@ -529,7 +482,7 @@ export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, 
                         (isDenied || isApprovedViaAllow || isApprovedViaAllEdits || isApprovedForSession) && styles.buttonInactive
                     ]}
                     onPress={handleApproveAllTools}
-                    disabled={!isPending || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools}
+                    disabled={!isPending || loadingButton !== null || loadingForSession || loadingAllTools}
                     activeOpacity={isPending ? 0.7 : 1}
                 >
                     {loadingAllTools && isPending ? (
@@ -557,7 +510,7 @@ export const PermissionFooter: React.FC<PermissionFooterProps> = ({ permission, 
                         (isApproved) && styles.buttonInactive
                     ]}
                     onPress={handleDeny}
-                    disabled={!isPending || loadingButton !== null || loadingAllEdits || loadingForSession || loadingAllTools}
+                    disabled={!isPending || loadingButton !== null || loadingForSession || loadingAllTools}
                     activeOpacity={isPending ? 0.7 : 1}
                 >
                     {loadingButton === 'deny' && isPending ? (

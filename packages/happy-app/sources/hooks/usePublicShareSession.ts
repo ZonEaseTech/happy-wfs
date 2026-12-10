@@ -12,6 +12,7 @@ import { PublicShareNotFoundError, ConsentRequiredError, ShareUserProfile } from
 import { Message } from '@/sync/typesMessage';
 import { Metadata, MetadataSchema } from '@/sync/storageTypes';
 import { randomUUID } from 'expo-crypto';
+import { getYoloPermissionMode } from '@/utils/copySessionDefaults';
 
 export type PublicShareState = 'loading' | 'loaded' | 'error' | 'consent-required' | 'not-found';
 
@@ -227,7 +228,7 @@ export function usePublicShareSession(token: string) {
             },
             meta: {
                 sentFrom: 'public-share',
-                permissionMode: 'default',
+                permissionMode: getYoloPermissionMode(metadata?.flavor),
             },
         };
 
@@ -274,7 +275,7 @@ export function usePublicShareSession(token: string) {
         } finally {
             setIsSending(false);
         }
-    }, [allowChat, refreshMessages, token]);
+    }, [allowChat, metadata, refreshMessages, token]);
 
     return { state, messages, metadata, owner, sessionId, allowChat, isSending, hasMore, isLoadingMore, loadMore, giveConsent, sendMessage };
 }
