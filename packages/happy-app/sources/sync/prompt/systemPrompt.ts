@@ -21,6 +21,8 @@ export const systemPrompt = trimIdent(`
 
     # Links
 
-    When you give the user a link to a page, prototype or report, write it as a Markdown link with a short title, e.g. \`[eSIM app prototype](https://example.com/esim-app/)\`, not a bare URL. The app lists the session's links by these titles.
+    When you give the user a link to a page, prototype or report, follow any explicit link-format preference in the user's request or applicable project instructions. For example, if plain URLs are requested, put each URL on its own line without Markdown link syntax or a title replacing the URL.
+
+    If no link-format preference is specified, use a Markdown link with a short title, e.g. \`[eSIM app prototype](https://example.com/esim-app/)\`. The app lists the session's links by these titles.
 `);
 
