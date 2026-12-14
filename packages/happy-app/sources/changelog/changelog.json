@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": 101,
+      "date": "2026-12-14",
+      "summary": "GPT-6.3 Astra replaces GPT-6 Astra in the Codex model picker.",
+      "changes": [
+        "Models: choose GPT-6.3 Astra with any of the five reasoning levels, from Low through Max. Sol, Terra and Luna are unchanged.",
+        "Existing sessions keep their selected model; choosing Astra explicitly switches to GPT-6.3 Astra. Devices running Codex should upgrade to version 0.177.4, which was verified with GPT-6.3 Astra."
+      ],
+      "rawMarkdown": "## Version 101 - 2026-12-14\n\n\nGPT-6.3 Astra replaces GPT-6 Astra in the Codex model picker.\n\n- Models: choose GPT-6.3 Astra with any of the five reasoning levels, from Low through Max. Sol, Terra and Luna are unchanged.\n- Existing sessions keep their selected model; choosing Astra explicitly switches to GPT-6.3 Astra. Devices running Codex should upgrade to version 0.177.4, which was verified with GPT-6.3 Astra."
+    },
+    {
       "version": 100,
       "date": "2026-12-10",
       "summary": "Permission modes are down to two, and neither asks for approval.",
@@ -1033,5 +1043,5 @@
       "rawMarkdown": "## Version 1 - 2025-05-12\n\n\nWelcome to Happy - your secure, encrypted mobile companion for Claude Code. This inaugural release establishes the foundation for private, powerful AI interactions on the go.\n\n- Implemented end-to-end encrypted session management ensuring complete privacy\n- Integrated intelligent voice assistant with natural conversation capabilities\n- Added experimental file manager with syntax highlighting and tree navigation\n- Built seamless real-time synchronization across all your devices\n- Established native support for iOS, Android, and responsive web interfaces"
     }
   ],
-  "latestVersion": 100
+  "latestVersion": 101
 }

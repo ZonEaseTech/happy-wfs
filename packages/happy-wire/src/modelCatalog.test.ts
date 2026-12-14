@@ -18,6 +18,7 @@ import {
     parseClaudeModelMode,
     parseCodexModelMode,
     resolveModelSelectionForFlavor,
+    resolveLocalModelDisplay,
     CURSOR_MODEL_MODES,
     CURSOR_MODEL_OPTIONS,
     getValidModelModesForAgent,
@@ -304,7 +305,7 @@ describe('modelCatalog', () => {
 
     it('hides older Codex families from the picker while preserving mode compatibility', () => {
         const values = CODEX_MODEL_FAMILY_OPTIONS.map(option => option.value);
-        expect(values).toEqual([MODEL_MODE_DEFAULT, 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna']);
+        expect(values).toEqual([MODEL_MODE_DEFAULT, 'gpt-6.3-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna']);
         expect(isModelModeForAgent('codex', 'gpt-5.5-high')).toBe(true);
         expect(isModelModeForAgent('codex', 'gpt-5.4-high')).toBe(true);
         expect(isModelModeForAgent('codex', 'gpt-5.3-codex-xhigh')).toBe(true);
@@ -312,10 +313,9 @@ describe('modelCatalog', () => {
         expect(isModelModeForAgent('codex', 'gpt-5.1-codex-mini-high')).toBe(true);
     });
 
-    it('supports GPT-6 Astra end to end and keeps GPT-5.5 modes valid after dropping it from the pickers', () => {
-        // Astra 是新旗舰，排在 CLI default 之后的第一位。
-        expect(CODEX_MODEL_FAMILY_OPTIONS[1].value).toBe('gpt-6-astra');
-        expect(CODEX_MODEL_FAMILY_OPTIONS[1].label).toBe('GPT-6 Astra');
+    it('keeps GPT-6 Astra and GPT-5.5 sessions compatible without silently upgrading them', () => {
+        expect(CODEX_MODEL_FAMILY_OPTIONS.map(option => option.value)).not.toContain('gpt-6-astra');
+        expect(CODEX_MODEL_OPTIONS.map(option => option.value)).not.toContain('gpt-6-astra-high');
         expect(isModelModeForAgent('codex', 'gpt-6-astra-max')).toBe(true);
         expect(parseCodexModelMode('gpt-6-astra-max')).toEqual({ family: 'gpt-6-astra', effort: 'max' });
         expect(buildCodexModelMode('gpt-6-astra', 'max')).toBe('gpt-6-astra-max');
@@ -333,6 +333,38 @@ describe('modelCatalog', () => {
         expect(CODEX_MODEL_OPTIONS.map(option => option.value)).not.toContain('gpt-5.5-high');
         expect(isModelMode('gpt-5.5-xhigh')).toBe(true);
         expect(parseCodexModelMode('gpt-5.5-xhigh')).toEqual({ family: 'gpt-5.5', effort: 'xhigh' });
+    });
+
+    it('offers only GPT-6.3 Astra as the new Astra picker entry', () => {
+        expect(CODEX_MODEL_FAMILY_OPTIONS[1]).toMatchObject({
+            value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', shortLabel: 'Astra',
+        });
+        expect(CODEX_MODEL_OPTIONS.filter(option => option.value.includes('astra')).map(option => option.value)).toEqual([
+            'gpt-6.3-astra-low', 'gpt-6.3-astra-medium', 'gpt-6.3-astra-high',
+            'gpt-6.3-astra-xhigh', 'gpt-6.3-astra-max',
+        ]);
+        expect(getCodexReasoningOptions('gpt-6.3-astra')).toEqual(['max', 'xhigh', 'high', 'medium', 'low']);
+    });
+
+    it.each(['low', 'medium', 'high', 'xhigh', 'max'] as const)('passes GPT-6.3 Astra %s to Codex without the composite suffix', (effort) => {
+        const mode = buildCodexModelMode('gpt-6.3-astra', effort);
+        expect(mode).toBe(`gpt-6.3-astra-${effort}`);
+        expect(isModelMode(mode)).toBe(true);
+        expect(isModelModeForAgent('codex', mode)).toBe(true);
+        expect(isModelModeForAgent('claude', mode)).toBe(false);
+        expect(CODEX_MODEL_MODES).toContain(mode);
+        expect(parseCodexModelMode(mode)).toEqual({ family: 'gpt-6.3-astra', effort });
+        expect(resolveModelSelectionForFlavor('codex', mode)).toEqual({ model: 'gpt-6.3-astra', reasoningEffort: effort });
+        expect(resolveLocalModelDisplay(mode)).toEqual({ model: 'gpt-6.3-astra', reasoningEffort: effort });
+        expect(getMaxContextSize(mode, 'codex')).toBe(272_000);
+    });
+
+    it('labels GPT-6.3 Astra and uses its Codex default context, not the API maximum', () => {
+        expect(formatModelDisplay('gpt-6.3-astra', 'max')).toBe('GPT-6.3 Astra (Max)');
+        expect(resolveModelSelectionForFlavor('codex', 'gpt-6.3-astra')).toEqual({ model: 'gpt-6.3-astra', reasoningEffort: null });
+        expect(getMaxContextSize('gpt-6.3-astra', 'codex')).toBe(272_000);
+        expect(getMaxContextSize('default', 'codex', 'gpt-6.3-astra')).toBe(272_000);
+        expect(getMaxContextSize('default', 'codex', 'gpt-6.3-astra-fast')).toBe(272_000);
     });
 
     it('supports the gpt-5.6 sol/terra/luna families end to end', () => {

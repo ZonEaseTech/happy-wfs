@@ -5,6 +5,7 @@ export const MODEL_MODE_DEFAULT = 'default' as const;
 export type CodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type CodexModelFamily =
     | typeof MODEL_MODE_DEFAULT
+    | 'gpt-6.3-astra'
     | 'gpt-6-astra'
     | 'gpt-6.1-sol'
     | 'gpt-6.1-terra'
@@ -150,6 +151,11 @@ export const MODEL_MODES = [
     'claude-haiku-4-5-low',
     'claude-haiku-4-5-medium',
     'claude-haiku-4-5-high',
+    'gpt-6.3-astra-low',
+    'gpt-6.3-astra-medium',
+    'gpt-6.3-astra-high',
+    'gpt-6.3-astra-xhigh',
+    'gpt-6.3-astra-max',
     'gpt-6-astra-low',
     'gpt-6-astra-medium',
     'gpt-6-astra-high',
@@ -398,6 +404,12 @@ export function currentCursorModelMode<T extends string>(mode: T): T | ModelMode
 
 export const CODEX_MODEL_MODES = [
     MODEL_MODE_DEFAULT,
+    'gpt-6.3-astra-low',
+    'gpt-6.3-astra-medium',
+    'gpt-6.3-astra-high',
+    'gpt-6.3-astra-xhigh',
+    'gpt-6.3-astra-max',
+    // Legacy Astra modes remain valid for sessions pinned to GPT-6 Astra.
     'gpt-6-astra-low',
     'gpt-6-astra-medium',
     'gpt-6-astra-high',
@@ -616,7 +628,7 @@ export const CURSOR_MODEL_OPTIONS = [
 
 export const CODEX_MODEL_FAMILY_OPTIONS = [
     { value: MODEL_MODE_DEFAULT, label: 'Use CLI configured model', shortLabel: 'CLI', description: 'Use profile/CLI defaults' },
-    { value: 'gpt-6-astra', label: 'GPT-6 Astra', shortLabel: 'Astra', description: 'Most capable, 1M context' },
+    { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', shortLabel: 'Astra', description: 'Flagship for complex work, 272K default context' },
     { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', shortLabel: 'Sol', description: 'Near-Astra, a fifth of the price' },
     { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', shortLabel: 'Terra', description: 'Balanced quality and cost' },
     { value: 'gpt-6-luna', label: 'GPT-6 Luna', shortLabel: 'Luna', description: 'Fast and cost-efficient' },
@@ -624,11 +636,11 @@ export const CODEX_MODEL_FAMILY_OPTIONS = [
 
 export const CODEX_MODEL_OPTIONS = [
     { value: MODEL_MODE_DEFAULT, label: 'Default', description: 'Use CLI default model' },
-    { value: 'gpt-6-astra-low', label: 'GPT-6 Astra (Low)', description: 'Fast responses' },
-    { value: 'gpt-6-astra-medium', label: 'GPT-6 Astra (Medium)', description: 'Balanced responses' },
-    { value: 'gpt-6-astra-high', label: 'GPT-6 Astra (High)', description: 'Strong quality' },
-    { value: 'gpt-6-astra-xhigh', label: 'GPT-6 Astra (XHigh)', description: 'Best quality' },
-    { value: 'gpt-6-astra-max', label: 'GPT-6 Astra (Max)', description: 'Deepest reasoning' },
+    { value: 'gpt-6.3-astra-low', label: 'GPT-6.3 Astra (Low)', description: 'Fast responses' },
+    { value: 'gpt-6.3-astra-medium', label: 'GPT-6.3 Astra (Medium)', description: 'Balanced responses' },
+    { value: 'gpt-6.3-astra-high', label: 'GPT-6.3 Astra (High)', description: 'Strong quality' },
+    { value: 'gpt-6.3-astra-xhigh', label: 'GPT-6.3 Astra (XHigh)', description: 'Best quality' },
+    { value: 'gpt-6.3-astra-max', label: 'GPT-6.3 Astra (Max)', description: 'Deepest reasoning' },
     { value: 'gpt-6.1-sol-low', label: 'GPT-6.1 Sol (Low)', description: 'Fast responses' },
     { value: 'gpt-6.1-sol-medium', label: 'GPT-6.1 Sol (Medium)', description: 'Balanced responses' },
     { value: 'gpt-6.1-sol-high', label: 'GPT-6.1 Sol (High)', description: 'Strong quality' },
@@ -665,6 +677,11 @@ export const CODEX_MODEL_OPTIONS = [
 ] as const satisfies readonly { value: ModelMode; label: string; description: string }[];
 
 const CODEX_MODE_TO_SELECTION: Partial<Record<ModelMode, { family: CodexModelFamily; effort: CodexReasoningEffort }>> = {
+    'gpt-6.3-astra-low': { family: 'gpt-6.3-astra', effort: 'low' },
+    'gpt-6.3-astra-medium': { family: 'gpt-6.3-astra', effort: 'medium' },
+    'gpt-6.3-astra-high': { family: 'gpt-6.3-astra', effort: 'high' },
+    'gpt-6.3-astra-xhigh': { family: 'gpt-6.3-astra', effort: 'xhigh' },
+    'gpt-6.3-astra-max': { family: 'gpt-6.3-astra', effort: 'max' },
     'gpt-6-astra-low': { family: 'gpt-6-astra', effort: 'low' },
     'gpt-6-astra-medium': { family: 'gpt-6-astra', effort: 'medium' },
     'gpt-6-astra-high': { family: 'gpt-6-astra', effort: 'high' },
@@ -771,6 +788,7 @@ export function parseCodexModelMode(mode: ModelMode): { family: CodexModelFamily
 // Families that unlock the max reasoning effort; any other family's max falls
 // back to xhigh. Every GPT-6 generation model has it, the 5.6 line only Sol.
 const CODEX_FAMILIES_WITH_MAX: ReadonlySet<CodexModelFamily> = new Set<CodexModelFamily>([
+    'gpt-6.3-astra',
     'gpt-6-astra',
     'gpt-6.1-sol',
     'gpt-6.1-terra',
@@ -806,6 +824,7 @@ export type ModelSelection = {
 };
 
 const MODEL_NAME_LABELS: Record<string, string> = {
+    'gpt-6.3-astra': 'GPT-6.3 Astra',
     'gpt-6-astra': 'GPT-6 Astra',
     'gpt-6.1-sol': 'GPT-6.1 Sol',
     'gpt-6.1-terra': 'GPT-6.1 Terra',
@@ -953,6 +972,9 @@ const MODEL_CONTEXT_WINDOWS: Record<string, number> = {
     'claude-sonnet-4-6[1m]': 1_000_000,
     'claude-haiku-4-5': 200_000,
     // Codex models (fallback; actual value comes from CLI via context_window_size)
+    // Codex's default, not the API maximum; CLI-reported sizes take precedence.
+    // https://learn.chatgpt.com/docs/models
+    'gpt-6.3-astra': 272_000,
     'gpt-6-astra': 1_050_000,
     'gpt-6.1-sol': 1_050_000,
     // As Codex's own model catalog (0.166) gives them

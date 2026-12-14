@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 101 - 2026-12-14
+
+GPT-6.3 Astra replaces GPT-6 Astra in the Codex model picker.
+
+- Models: choose GPT-6.3 Astra with any of the five reasoning levels, from Low through Max. Sol, Terra and Luna are unchanged.
+- Existing sessions keep their selected model; choosing Astra explicitly switches to GPT-6.3 Astra. Devices running Codex should upgrade to version 0.177.4, which was verified with GPT-6.3 Astra.
+
 ## Version 100 - 2026-12-10
 
 Permission modes are down to two, and neither asks for approval.
