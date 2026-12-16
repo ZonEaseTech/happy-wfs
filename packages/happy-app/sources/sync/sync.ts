@@ -632,21 +632,23 @@ class Sync {
                 `# Target device
 
 This session targets the enrolled device "${devices[0].name}" (id: ${devices[0].id}).`
-                + ` Run shell commands there with the device_exec MCP tool instead of the local Bash tool,`
+                + ` Run shell commands there with \`happy ssh "${devices[0].name}" -- '<command>'\` in Bash instead of running them locally,`
                 + ` and read "this machine" / "the current machine" as that device unless the user says otherwise.`
-                + ` Use local Bash only for work that must happen on the session's own machine (e.g. editing this repo).`,
+                + ` Run commands without happy ssh only for work that must happen on the session's own machine (e.g. editing this repo).`,
             ].join('\n\n');
         }
         return [
             systemPrompt,
             `# Reachable devices
 
-This session can run commands on these enrolled devices with the device_exec MCP tool:
+This session can run commands on these enrolled devices with \`happy ssh "<device>" -- '<command>'\` in Bash:
 ${devices.map((device) => `- "${device.name}" (id: ${device.id})`).join('\n')}
 
 "This machine" still means the session's own machine — use local Bash for that.`
-            + ` Reach for device_exec when the user names one of the devices above, or when the work belongs on it.`
-            + ` device_list shows which of them are online.`,
+            + ` Reach for happy ssh when the user names one of the devices above, or when the work belongs on it.`
+            + ` Run \`happy ssh\` with no arguments to list every device with its online state.`
+            + ` Add --stream for long jobs and --timeout <seconds> past the 300-second default;`
+            + ` copy files with \`happy device push "<device>" <local> <remote>\`.`,
         ].join('\n\n');
     }
 

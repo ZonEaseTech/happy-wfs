@@ -95,7 +95,7 @@ export async function runCursor(opts: RunCursorOptions): Promise<void> {
         }
     }
 
-    // Happy's own tools (change_title, preview_html, device_exec…) reach the
+    // Happy's own tools (change_title, preview_html, save_key…) reach the
     // agent over MCP, the same set the other agents get.
     const mcp = await createMcpContext(session);
     const mcpStdio = mcp.configForStdio().happy;

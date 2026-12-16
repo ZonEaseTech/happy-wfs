@@ -132,7 +132,7 @@ Happy AI is a major evolution of the original Happy. Here are the highlights:
 - Device terminals kept mounted across routes, with tabs named after the device
 - Per-device notes that are surfaced to the AI, so it knows what each machine is for
 - Copy files to a device without a tunnel, and manage devices (rename, remove, key approvals) from the app
-- `device_exec` MCP tool: sessions reach every enrolled device by default, or target a chosen set
+- Sessions reach every enrolled device by default (or a chosen set) and run commands there through `happy ssh`
 - Share devices over a hosted MCP endpoint — one token can cover several devices, with grants you can view, extend, and revoke
 
 ### Bug Boards & Feedback

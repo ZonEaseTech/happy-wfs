@@ -76,7 +76,7 @@ export async function enrollDevice(rawToken: string, options: { force?: boolean 
     if (opened.length === 32) {
         // Raw account master secret. Storing it as legacy credentials would
         // register this machine without a data-key envelope, and then no
-        // other client can derive the key needed to talk to it (device_exec
+        // other client can derive the key needed to talk to it (happy ssh
         // fails with "cannot resolve encryption key"). Derive the account's
         // content public key — the same derivation the app uses — and store
         // dataKey credentials so machine registration seals a proper
