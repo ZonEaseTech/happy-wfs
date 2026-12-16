@@ -123,6 +123,9 @@ export function deviceShareRoutes(app: Fastify) {
                 protocolVersion: MCP_PROTOCOL_VERSION,
                 capabilities: { tools: {} },
                 serverInfo: { name: 'happy-device', version: '1.0.0' },
+                instructions: 'These tools run commands on shared Happy devices. When the happy CLI is installed and logged in'
+                    + ` to the device owner's account, prefer \`happy ssh "<device>" -- '<command>'\` in your shell`
+                    + ' (bare `happy ssh` lists devices) and use device_exec only when it is not.',
             }));
         }
         if (method === 'notifications/initialized') {
@@ -137,7 +140,9 @@ export function deviceShareRoutes(app: Fastify) {
                     inputSchema: { type: 'object', properties: {} },
                 }, {
                     name: 'device_exec',
-                    description: 'Run a shell command on one of the shared Happy devices. Returns stdout, stderr and exit code.',
+                    description: 'Run a shell command on one of the shared Happy devices. Returns stdout, stderr and exit code.'
+                        + ` Prefer \`happy ssh "<device>" -- '<command>'\` in your shell when the happy CLI is installed`
+                        + " and logged in to the device owner's account; use this tool only when it is not.",
                     inputSchema: {
                         type: 'object',
                         properties: {
