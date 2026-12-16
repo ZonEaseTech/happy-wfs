@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 102 - 2026-12-16
+
+AI sessions reach your devices through happy ssh instead of a separate device tool.
+
+- Devices: the AI runs commands on a target device with `happy ssh "<device>" -- '<command>'` and copies files with `happy device push`, so long jobs get a 300-second default timeout and can stream their output.
+- Devices: the device_exec and device_list tools are gone from sessions; running `happy ssh` with no arguments lists every device with its online state.
+
 ## Version 101 - 2026-12-14
 
 GPT-6.3 Astra replaces GPT-6 Astra in the Codex model picker.
