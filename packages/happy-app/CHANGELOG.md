@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 103 - 2026-12-22
+
+Claude Opus 5.6 and Sonnet 5.6 replace Opus 5.5 and Sonnet 5 in the Claude model picker.
+
+- Models: choose Claude Opus 5.6 or Claude Sonnet 5.6, each with standard or 1M context and any of the five reasoning levels, from Low through Max.
+- New Claude sessions, and sessions copied to Claude, now start on Claude Opus 5.6 (1M). Existing sessions keep their selected model.
+
 ## Version 102 - 2026-12-16
 
 AI sessions reach your devices through happy ssh instead of a separate device tool.
