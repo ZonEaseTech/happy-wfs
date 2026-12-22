@@ -1,5 +1,14 @@
 # Changelog
 
+## Version 104 - 2026-12-22
+
+Claude sessions still on Opus 5.5 or Sonnet 5 move to Opus 5.6 and Sonnet 5.6.
+
+- Sessions: a Claude session on Opus 5.5 or Sonnet 5 runs on Opus 5.6 or Sonnet 5.6 from its next message, with the same context size and reasoning level. Cursor sessions keep their own model.
+- New, resumed and copied Claude sessions move too, so a last choice of Opus 5.5 now starts on Opus 5.6.
+- Models: the model button by the message box shows the name again for sessions on a Claude model the picker no longer lists.
+- Cursor: resuming a session that uses the default model no longer gives it a Claude model.
+
 ## Version 103 - 2026-12-22
 
 Claude Opus 5.6 and Sonnet 5.6 replace Opus 5.5 and Sonnet 5 in the Claude model picker.
