@@ -12,6 +12,14 @@ describe('new session model defaults', () => {
         expect(getInitialNewSessionModelMode('claude', 'claude-sonnet-4-6')).toBe('claude-sonnet-4-6');
     });
 
+    it('starts on 5.6 when the last-used Claude model was Opus 5.5 or Sonnet 5', () => {
+        expect(getInitialNewSessionModelMode('claude', 'claude-opus-5-5[1m]')).toBe('claude-opus-5-6[1m]');
+        expect(getInitialNewSessionModelMode('claude', 'claude-opus-5-5[1m]-max')).toBe('claude-opus-5-6[1m]-max');
+        expect(getInitialNewSessionModelMode('claude', 'claude-sonnet-5-high')).toBe('claude-sonnet-5-6-high');
+        // Cursor lists these under the same ids and has no 5.6.
+        expect(getInitialNewSessionModelMode('cursor', 'claude-opus-5-5-high')).toBe('claude-opus-5-5-high');
+    });
+
     it('defaults new Codex sessions to GPT-5.5 high without a last-used model', () => {
         expect(getInitialNewSessionModelMode('codex', null)).toBe(CODEX_COPY_SESSION_MODEL_MODE);
     });

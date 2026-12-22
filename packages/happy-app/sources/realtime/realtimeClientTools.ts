@@ -17,7 +17,7 @@ import {
 } from './voiceToolContracts';
 import { getSendConfirmation, getVoiceProvider } from '@/sync/voiceConfig';
 import { showSendConfirmation } from './SendConfirmationModal';
-import { MODEL_MODES } from 'happy-wire';
+import { currentClaudeModelMode, MODEL_MODES } from 'happy-wire';
 import { getSelectablePermissionModes, getSessionPermissionMode } from '@/utils/copySessionDefaults';
 
 function getLatestAssistantReplyFromCurrentSession(maxChars: number): string | null {
@@ -363,7 +363,8 @@ export const realtimeClientTools = {
         const online = isSessionOnline(session) ? 'online' : 'offline';
         const thinking = session.thinking ? 'yes, AI is currently working' : 'no';
         const permissionMode = getSessionPermissionMode(session);
-        const model = session.modelMode || 'default';
+        const savedModel = session.modelMode || 'default';
+        const model = session.metadata?.flavor === 'claude' ? currentClaudeModelMode(savedModel) : savedModel;
         const pendingRequests = session.agentState?.requests ? Object.keys(session.agentState.requests).length : 0;
 
         return `Session status:\n- Name: ${name}\n- Path: ${path}\n- Status: ${online}\n- AI thinking: ${thinking}\n- Permission mode: ${permissionMode}\n- Model: ${model}\n- Pending permission requests: ${pendingRequests}`;

@@ -822,6 +822,28 @@ export function parseClaudeModelMode(mode: ModelMode): { family: ClaudeModelFami
     return { family: mode as ClaudeModelFamily, effort: null };
 }
 
+/**
+ * Claude models replaced in the pickers. A session or saved choice still on one
+ * runs as its successor, with the same context size and reasoning level.
+ */
+const CLAUDE_FAMILY_SUCCESSORS: Partial<Record<ClaudeModelFamily, ClaudeModelFamily>> = {
+    'claude-opus-5-5': 'claude-opus-5-6',
+    'claude-opus-5-5[1m]': 'claude-opus-5-6[1m]',
+    'claude-sonnet-5': 'claude-sonnet-5-6',
+    'claude-sonnet-5[1m]': 'claude-sonnet-5-6[1m]',
+};
+
+/**
+ * The mode a Claude session on `mode` runs as. Only for Claude: Cursor has
+ * models under the same ids ('claude-opus-5-5-high') and keeps them.
+ */
+export function currentClaudeModelMode<T extends string>(mode: T): T | ModelMode {
+    const { family, effort } = parseClaudeModelMode(mode as string as ModelMode);
+    const successor = CLAUDE_FAMILY_SUCCESSORS[family];
+    if (!successor) return mode;
+    return effort ? buildClaudeModelMode(successor, effort) : successor;
+}
+
 export function getClaudeReasoningOptions(family: ClaudeModelFamily): readonly ClaudeReasoningEffort[] {
     if (family === 'claude-opus-5-6' || family === 'claude-opus-5-6[1m]'
         || family === 'claude-sonnet-5-6' || family === 'claude-sonnet-5-6[1m]'
@@ -948,7 +970,7 @@ export function resolveModelSelectionForFlavor(flavor: string | null | undefined
         return { model: parsed.family, reasoningEffort: parsed.effort };
     }
     if (flavor === 'claude') {
-        const parsed = parseClaudeModelMode(modelMode);
+        const parsed = parseClaudeModelMode(currentClaudeModelMode(modelMode));
         if (parsed.family === MODEL_MODE_DEFAULT) return { model: modelMode, reasoningEffort: null };
         return { model: parsed.family, reasoningEffort: parsed.effort };
     }

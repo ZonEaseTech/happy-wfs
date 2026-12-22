@@ -1,4 +1,4 @@
-import { MODEL_MODE_DEFAULT } from 'happy-wire';
+import { currentClaudeModelMode, MODEL_MODE_DEFAULT } from 'happy-wire';
 import type { ModelMode } from 'happy-wire';
 import type { Session } from '@/sync/storageTypes';
 
@@ -51,5 +51,6 @@ export function getCopiedSessionModelMode(
         if (agentType === 'codex') return CODEX_COPY_SESSION_MODEL_MODE;
         if (agentType === 'claude') return CLAUDE_COPY_SESSION_MODEL_MODE;
     }
+    if (agentType === 'claude' && originalModelMode) return currentClaudeModelMode(originalModelMode);
     return originalModelMode || MODEL_MODE_DEFAULT;
 }

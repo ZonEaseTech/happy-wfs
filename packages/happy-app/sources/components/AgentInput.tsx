@@ -50,6 +50,7 @@ import {
     CODEX_MODEL_FAMILY_OPTIONS,
     CodexModelFamily,
     CodexReasoningEffort,
+    formatModelNameLabel,
     formatReasoningEffortLabel,
     FAST_MODE_ICON_COLOR,
     GEMINI_MODEL_OPTIONS,
@@ -57,6 +58,7 @@ import {
     getClaudeReasoningOptions,
     getCodexReasoningOptions,
     getMaxContextSize,
+    currentClaudeModelMode,
     currentCursorModelMode,
     isModelModeForAgent,
     MODEL_MODE_DEFAULT,
@@ -505,8 +507,10 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
     const selectablePermissionModes = React.useMemo(() => getSelectablePermissionModes(effectiveAgentType), [effectiveAgentType]);
     const isClaude = effectiveAgentType === 'claude';
     const isCursor = effectiveAgentType === 'cursor';
-    // A Cursor session pinned to a replaced model runs on its successor; the picker shows that one.
-    const shownModelMode = isCursor ? currentCursorModelMode(selectedModelMode) : selectedModelMode;
+    // A Claude or Cursor session pinned to a replaced model runs on its successor; the picker shows that one.
+    const shownModelMode = isCursor ? currentCursorModelMode(selectedModelMode)
+        : isClaude ? currentClaudeModelMode(selectedModelMode)
+            : selectedModelMode;
     const codexSelection = React.useMemo<{ family: CodexModelFamily; effort: CodexReasoningEffort }>(() => {
         return parseCodexModelMode(selectedModelMode);
     }, [selectedModelMode]);
@@ -527,8 +531,8 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
         props.onModelModeChange(buildCodexModelMode(codexSelection.family, effort));
     }, [codexSelection.family, props.onModelModeChange]);
     const claudeSelection = React.useMemo<{ family: ClaudeModelFamily; effort: ClaudeReasoningEffort | null }>(() => {
-        return parseClaudeModelMode(selectedModelMode);
-    }, [selectedModelMode]);
+        return parseClaudeModelMode(shownModelMode);
+    }, [shownModelMode]);
     const claudeFamilyOptions = CLAUDE_MODEL_FAMILY_OPTIONS;
     const claudeReasoningOptions = React.useMemo<Array<{ value: ClaudeReasoningEffort; label: string }>>(() => {
         const options = getClaudeReasoningOptions(claudeSelection.family);
@@ -562,7 +566,9 @@ export const AgentInput = React.memo(React.forwardRef<MultiTextInputHandle, Agen
             return (codexFamilyOptions.find(o => o.value === codexSelection.family)?.shortLabel ?? '') + (codexSelection.family !== 'default' ? ` (${codexReasoningOptions.find(o => o.value === codexSelection.effort)?.label ?? codexSelection.effort})` : '');
         }
         if (isClaude && claudeSelection.family !== 'default') {
-            const base = claudeFamilyOptions.find(o => o.value === claudeSelection.family)?.shortLabel ?? '';
+            // A model the picker no longer lists keeps its name instead of being left blank.
+            const base = claudeFamilyOptions.find(o => o.value === claudeSelection.family)?.shortLabel
+                ?? formatModelNameLabel(claudeSelection.family.replace('[1m]', ''))?.replace('Claude ', '') ?? '';
             const is1m = typeof claudeSelection.family === 'string' && claudeSelection.family.includes('[1m]');
             const parts = [is1m ? '1M' : '', claudeReasoningOptions.find(o => o.value === claudeSelection.effort)?.label ?? ''].filter(Boolean);
             return base + (parts.length > 0 ? ` (${parts.join(', ')})` : '');

@@ -13,7 +13,7 @@ describe('copySessionDefaults', () => {
         });
     });
 
-    it('uses Opus 5.5 when copying a session into Claude, the same model a new Claude session starts on', () => {
+    it('uses Opus 5.6 when copying a session into Claude, the same model a new Claude session starts on', () => {
         expect(getCopyToAgentModelMode('claude')).toBe('claude-opus-5-6[1m]');
         expect(getCopyToAgentModelMode('claude')).toBe(CLAUDE_NEW_SESSION_DEFAULT_MODEL);
     });
@@ -29,10 +29,16 @@ describe('copySessionDefaults', () => {
         expect(getCopiedSessionModelMode('codex', 'gpt-5.4-high')).toBe('gpt-5.4-high');
     });
 
-    it('starts a copied Claude session without a model on Opus 5.5, and keeps a chosen one', () => {
+    it('starts a copied Claude session without a model on Opus 5.6, and keeps a chosen one', () => {
         expect(getCopiedSessionModelMode('claude', undefined)).toBe('claude-opus-5-6[1m]');
         expect(getCopiedSessionModelMode('claude', 'default')).toBe('claude-opus-5-6[1m]');
         expect(getCopiedSessionModelMode('claude', 'claude-fable-5-2')).toBe('claude-fable-5-2');
+    });
+
+    it('moves a copied Claude session on Opus 5.5 or Sonnet 5 to 5.6, and leaves Cursor alone', () => {
+        expect(getCopiedSessionModelMode('claude', 'claude-opus-5-5[1m]-high')).toBe('claude-opus-5-6[1m]-high');
+        expect(getCopiedSessionModelMode('claude', 'claude-sonnet-5')).toBe('claude-sonnet-5-6');
+        expect(getCopiedSessionModelMode('cursor', 'claude-opus-5-5-high')).toBe('claude-opus-5-5-high');
     });
 
     it('preserves copied Gemini session defaults', () => {

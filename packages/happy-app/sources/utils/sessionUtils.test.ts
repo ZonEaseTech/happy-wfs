@@ -6,6 +6,7 @@ const { storageMock, syncMock, sessionUpdateMetadataFieldsMock } = vi.hoisted(()
     },
     syncMock: {
         refreshSessions: vi.fn(async () => undefined),
+        queueSessionModeConfigUpdate: vi.fn(),
     },
     sessionUpdateMetadataFieldsMock: vi.fn(async () => ({ version: 2 })),
 }));
@@ -15,7 +16,7 @@ vi.mock('@/sync/sync', () => ({ sync: syncMock, sessionLastViewedAt: vi.fn(() =>
 vi.mock('@/sync/ops', () => ({ sessionUpdateMetadataFields: sessionUpdateMetadataFieldsMock }));
 vi.mock('@/text', () => ({ t: (key: string) => key }));
 
-import { copySessionMetadata } from './sessionUtils';
+import { copySessionMetadata, copySessionModeSettings } from './sessionUtils';
 
 const originalSession = {
     metadata: {
@@ -97,5 +98,23 @@ describe('copySessionMetadata', () => {
         expect(sessionUpdateMetadataFieldsMock).not.toHaveBeenCalled();
         // 8 background attempts, each preceded by a refresh.
         expect(syncMock.refreshSessions).toHaveBeenCalledTimes(8);
+    });
+});
+
+describe('copySessionModeSettings', () => {
+    function copiedMode(flavor: string, modelMode: string) {
+        syncMock.queueSessionModeConfigUpdate.mockClear();
+        copySessionModeSettings({ metadata: { flavor }, modelMode } as never, 'new-session');
+        const { agentType, modelMode: copied } = syncMock.queueSessionModeConfigUpdate.mock.calls[0]![0];
+        return { agentType, modelMode: copied };
+    }
+
+    it('moves a Claude session on Opus 5.5 to 5.6', () => {
+        expect(copiedMode('claude', 'claude-opus-5-5[1m]-high')).toEqual({ agentType: 'claude', modelMode: 'claude-opus-5-6[1m]-high' });
+    });
+
+    it('keeps the model of a Cursor session, which has no Claude default or 5.6', () => {
+        expect(copiedMode('cursor', 'claude-opus-5-5-high')).toEqual({ agentType: 'cursor', modelMode: 'claude-opus-5-5-high' });
+        expect(copiedMode('cursor', 'default')).toEqual({ agentType: 'cursor', modelMode: 'default' });
     });
 });

@@ -1,4 +1,4 @@
-import { isModelModeForAgent, MODEL_MODE_DEFAULT } from 'happy-wire';
+import { currentClaudeModelMode, isModelModeForAgent, MODEL_MODE_DEFAULT } from 'happy-wire';
 import type { ModelMode } from 'happy-wire';
 import { CODEX_COPY_SESSION_MODEL_MODE } from './copySessionDefaults';
 
@@ -27,7 +27,7 @@ export function getInitialNewSessionModelMode(
     lastUsedModelMode: string | null | undefined,
 ): ModelMode {
     if (lastUsedModelMode && isModelModeForAgent(agentType, lastUsedModelMode)) {
-        return lastUsedModelMode;
+        return agentType === 'claude' ? currentClaudeModelMode(lastUsedModelMode) : lastUsedModelMode;
     }
     if (agentType === 'claude') {
         return CLAUDE_NEW_SESSION_DEFAULT_MODEL;

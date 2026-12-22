@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    currentClaudeModelMode,
     currentCursorModelMode,
     buildClaudeModelMode,
     buildCodexModelMode,
@@ -133,10 +134,6 @@ describe('modelCatalog', () => {
         });
         expect(buildClaudeModelMode('claude-opus-5-5', 'xhigh')).toBe('claude-opus-5-5-xhigh');
         expect(getClaudeReasoningOptions('claude-opus-5-5')).toEqual(['max', 'xhigh', 'high', 'medium', 'low']);
-        expect(resolveModelSelectionForFlavor('claude', 'claude-opus-5-5-high')).toEqual({
-            model: 'claude-opus-5-5',
-            reasoningEffort: 'high',
-        });
         expect(getMaxContextSize('claude-opus-5-5[1m]-high', 'claude')).toBe(1_000_000);
         expect(formatModelDisplay('claude-opus-5-5', 'max')).toBe('Claude Opus 5.5 (Max)');
 
@@ -178,6 +175,34 @@ describe('modelCatalog', () => {
         expect(formatModelDisplay('claude-sonnet-5-6', 'high')).toBe('Claude Sonnet 5.6 (High)');
     });
 
+    it('runs Claude sessions still on Opus 5.5 or Sonnet 5 as 5.6, with the same context size and effort', () => {
+        const successors = {
+            'claude-opus-5-5': 'claude-opus-5-6',
+            'claude-opus-5-5[1m]': 'claude-opus-5-6[1m]',
+            'claude-sonnet-5': 'claude-sonnet-5-6',
+            'claude-sonnet-5[1m]': 'claude-sonnet-5-6[1m]',
+        } as const;
+        for (const [from, to] of Object.entries(successors)) {
+            expect(currentClaudeModelMode(from)).toBe(to);
+            expect(resolveModelSelectionForFlavor('claude', from)).toEqual({ model: to, reasoningEffort: null });
+            for (const effort of ['low', 'medium', 'high', 'xhigh', 'max']) {
+                expect(currentClaudeModelMode(`${from}-${effort}`)).toBe(`${to}-${effort}`);
+                expect(resolveModelSelectionForFlavor('claude', `${from}-${effort}`)).toEqual({ model: to, reasoningEffort: effort });
+            }
+            // 接替的型号必须在选择器里, 否则按钮和单选列表都对不上。
+            expect(CLAUDE_MODEL_FAMILY_OPTIONS.map(o => o.value)).toContain(to);
+        }
+
+        // 其他型号、CLI 默认、自定义型号原样返回。
+        for (const mode of ['claude-opus-5-6[1m]-max', 'claude-fable-5-2-high', 'claude-opus-5[1m]-max', 'claude-sonnet-4-6-low', MODEL_MODE_DEFAULT, 'my-custom-model']) {
+            expect(currentClaudeModelMode(mode)).toBe(mode);
+        }
+
+        // Cursor 有同名型号, 不能跟着换(Cursor 那边没有 5.6)。
+        expect(resolveModelSelectionForFlavor('cursor', 'claude-opus-5-5-high').model).toBe('claude-opus-5-5-high');
+        expect(resolveModelSelectionForFlavor('cursor', 'claude-sonnet-5-high').model).toBe('claude-sonnet-5-high');
+    });
+
     it('supports Claude Sonnet 5 and keeps Opus 4.8 modes valid after dropping it from the pickers', () => {
         // Sonnet 5 已被 Sonnet 5.6 从选择器里替换, mode 仍然有效。
         expect(CLAUDE_MODEL_FAMILY_OPTIONS.map(o => o.value)).not.toContain('claude-sonnet-5');
@@ -190,10 +215,6 @@ describe('modelCatalog', () => {
             effort: 'xhigh',
         });
         expect(buildClaudeModelMode('claude-sonnet-5', 'max')).toBe('claude-sonnet-5-max');
-        expect(resolveModelSelectionForFlavor('claude', 'claude-sonnet-5-medium')).toEqual({
-            model: 'claude-sonnet-5',
-            reasoningEffort: 'medium',
-        });
         expect(getMaxContextSize('claude-sonnet-5[1m]-high', 'claude')).toBe(1_000_000);
         expect(formatModelDisplay('claude-sonnet-5', 'high')).toBe('Claude Sonnet 5 (High)');
 
