@@ -123,16 +123,9 @@ describe('modelCatalog', () => {
     });
 
     it('supports Claude Opus 5.5 and keeps Opus 5 modes valid after dropping it from the pickers', () => {
-        // 5.5 接替 Opus 5 在选择器里的位置(紧随两条 Fable 5.2 之后)。
-        expect(CLAUDE_MODEL_FAMILY_OPTIONS.map(option => option.value).slice(3, 5)).toEqual([
-            'claude-opus-5-5',
-            'claude-opus-5-5[1m]',
-        ]);
-        expect(CLAUDE_MODEL_OPTIONS.map(option => option.value).slice(3, 5)).toEqual([
-            'claude-opus-5-5[1m]',
-            'claude-opus-5-5',
-        ]);
-        expect(CLAUDE_MODEL_FAMILY_OPTIONS.find(o => o.value === 'claude-opus-5-5')?.label).toBe('Claude Opus 5.5');
+        // Opus 5.5 已被 5.6 从选择器里替换(见下方 5.6 用例), mode 仍然有效。
+        expect(CLAUDE_MODEL_FAMILY_OPTIONS.map(o => o.value)).not.toContain('claude-opus-5-5');
+        expect(CLAUDE_MODEL_OPTIONS.map(o => o.value)).not.toContain('claude-opus-5-5[1m]');
         expect(isModelModeForAgent('claude', 'claude-opus-5-5[1m]-max')).toBe(true);
         expect(parseClaudeModelMode('claude-opus-5-5[1m]-max')).toEqual({
             family: 'claude-opus-5-5[1m]',
@@ -157,17 +150,38 @@ describe('modelCatalog', () => {
         });
     });
 
+    it('replaces Opus 5.5 and Sonnet 5 with Claude Opus 5.6 and Sonnet 5.6 in the pickers', () => {
+        // 顺序: Fable 5.2 x2、Opus 5.6 x2、Sonnet 5.6 x2。
+        expect(CLAUDE_MODEL_FAMILY_OPTIONS.map(option => option.value).slice(3, 7)).toEqual([
+            'claude-opus-5-6',
+            'claude-opus-5-6[1m]',
+            'claude-sonnet-5-6',
+            'claude-sonnet-5-6[1m]',
+        ]);
+        expect(CLAUDE_MODEL_OPTIONS.map(option => option.value).slice(3, 7)).toEqual([
+            'claude-opus-5-6[1m]',
+            'claude-opus-5-6',
+            'claude-sonnet-5-6[1m]',
+            'claude-sonnet-5-6',
+        ]);
+        expect(CLAUDE_MODEL_FAMILY_OPTIONS.find(o => o.value === 'claude-opus-5-6')?.label).toBe('Claude Opus 5.6');
+        expect(CLAUDE_MODEL_FAMILY_OPTIONS.find(o => o.value === 'claude-sonnet-5-6')?.label).toBe('Claude Sonnet 5.6');
+        for (const family of ['claude-opus-5-6', 'claude-sonnet-5-6'] as const) {
+            expect(getClaudeReasoningOptions(family)).toEqual(['max', 'xhigh', 'high', 'medium', 'low']);
+            expect(isModelModeForAgent('claude', `${family}[1m]-max`)).toBe(true);
+            expect(parseClaudeModelMode(`${family}[1m]-xhigh`)).toEqual({ family: `${family}[1m]`, effort: 'xhigh' });
+            expect(buildClaudeModelMode(family, 'max')).toBe(`${family}-max`);
+            expect(resolveModelSelectionForFlavor('claude', `${family}-medium`)).toEqual({ model: family, reasoningEffort: 'medium' });
+            expect(getMaxContextSize(`${family}[1m]-high`, 'claude')).toBe(1_000_000);
+        }
+        expect(formatModelDisplay('claude-opus-5-6', 'max')).toBe('Claude Opus 5.6 (Max)');
+        expect(formatModelDisplay('claude-sonnet-5-6', 'high')).toBe('Claude Sonnet 5.6 (High)');
+    });
+
     it('supports Claude Sonnet 5 and keeps Opus 4.8 modes valid after dropping it from the pickers', () => {
-        // Sonnet 5 接替 Opus 4.8 在选择器里的位置(Fable 5.2 x2、Opus 5.5 x2 之后)。
-        expect(CLAUDE_MODEL_FAMILY_OPTIONS.map(option => option.value).slice(5, 7)).toEqual([
-            'claude-sonnet-5',
-            'claude-sonnet-5[1m]',
-        ]);
-        expect(CLAUDE_MODEL_OPTIONS.map(option => option.value).slice(5, 7)).toEqual([
-            'claude-sonnet-5[1m]',
-            'claude-sonnet-5',
-        ]);
-        expect(CLAUDE_MODEL_FAMILY_OPTIONS.find(o => o.value === 'claude-sonnet-5')?.label).toBe('Claude Sonnet 5');
+        // Sonnet 5 已被 Sonnet 5.6 从选择器里替换, mode 仍然有效。
+        expect(CLAUDE_MODEL_FAMILY_OPTIONS.map(o => o.value)).not.toContain('claude-sonnet-5');
+        expect(CLAUDE_MODEL_OPTIONS.map(o => o.value)).not.toContain('claude-sonnet-5[1m]');
         // 官方 effort 文档确认 Sonnet 5 五档全支持(含 max 与 xhigh)。
         expect(getClaudeReasoningOptions('claude-sonnet-5')).toEqual(['max', 'xhigh', 'high', 'medium', 'low']);
         expect(isModelModeForAgent('claude', 'claude-sonnet-5[1m]-max')).toBe(true);

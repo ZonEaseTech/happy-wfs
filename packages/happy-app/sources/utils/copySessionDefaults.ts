@@ -6,7 +6,7 @@ export type CopyTargetAgent = 'claude' | 'codex' | 'gemini' | 'cursor';
 
 export const CODEX_COPY_SESSION_MODEL_MODE = 'gpt-6.1-sol-high' satisfies ModelMode;
 // Same model a new Claude session starts on (CLAUDE_NEW_SESSION_DEFAULT_MODEL).
-export const CLAUDE_COPY_SESSION_MODEL_MODE = 'claude-opus-5-5[1m]' satisfies ModelMode;
+export const CLAUDE_COPY_SESSION_MODEL_MODE = 'claude-opus-5-6[1m]' satisfies ModelMode;
 
 /**
  * Skip-all-permissions mode for an agent: Claude calls it `bypassPermissions`,

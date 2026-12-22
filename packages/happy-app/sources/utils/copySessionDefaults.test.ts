@@ -14,7 +14,7 @@ describe('copySessionDefaults', () => {
     });
 
     it('uses Opus 5.5 when copying a session into Claude, the same model a new Claude session starts on', () => {
-        expect(getCopyToAgentModelMode('claude')).toBe('claude-opus-5-5[1m]');
+        expect(getCopyToAgentModelMode('claude')).toBe('claude-opus-5-6[1m]');
         expect(getCopyToAgentModelMode('claude')).toBe(CLAUDE_NEW_SESSION_DEFAULT_MODEL);
     });
 
@@ -30,8 +30,8 @@ describe('copySessionDefaults', () => {
     });
 
     it('starts a copied Claude session without a model on Opus 5.5, and keeps a chosen one', () => {
-        expect(getCopiedSessionModelMode('claude', undefined)).toBe('claude-opus-5-5[1m]');
-        expect(getCopiedSessionModelMode('claude', 'default')).toBe('claude-opus-5-5[1m]');
+        expect(getCopiedSessionModelMode('claude', undefined)).toBe('claude-opus-5-6[1m]');
+        expect(getCopiedSessionModelMode('claude', 'default')).toBe('claude-opus-5-6[1m]');
         expect(getCopiedSessionModelMode('claude', 'claude-fable-5-2')).toBe('claude-fable-5-2');
     });
 
