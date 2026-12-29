@@ -13,6 +13,14 @@ import {
 } from './types';
 import { Socket } from 'socket.io-client';
 
+/**
+ * Stays just under the server's limit for one message (maxHttpBufferSize, 20 MB).
+ * Going over it makes the server close the connection, so every other request in
+ * flight is lost too: archiving a session at that moment waited 30 seconds and
+ * failed, or left the session running.
+ */
+const MAX_RESPONSE_BYTES = 19_000_000;
+
 /** Listener for arbitrary (non-RPC) socket events. The manager re-attaches these on every reconnect. */
 export type SocketEventListener = (...args: any[]) => void;
 
@@ -130,6 +138,9 @@ export class RpcHandlerManager {
 
             // Encrypt and return the response
             const encryptedResponse = encodeBase64(encrypt(this.encryptionKey, this.encryptionVariant, result));
+            if (encryptedResponse.length > MAX_RESPONSE_BYTES) {
+                throw new Error('The result is too large to send');
+            }
             this.logger('[RPC] Sending encrypted response', { method: request.method, responseLength: encryptedResponse.length });
             return encryptedResponse;
         } catch (error) {
