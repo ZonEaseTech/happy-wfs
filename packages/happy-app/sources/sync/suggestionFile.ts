@@ -87,10 +87,13 @@ class FileSearchCache {
 
             console.log(`FileSearchCache: Refreshing file cache for session ${sessionId}...`);
 
-            // Use ripgrep to get all files in the project
+            // Use ripgrep to get all files in the project. node_modules is left
+            // out even where no .gitignore does it: it can hold most of a folder's
+            // files, and a list that long gets cut short on the device, so the
+            // project's own files go missing from it.
             const response = await sessionRipgrep(
                 sessionId,
-                ['--files', '--follow'],
+                ['--files', '--follow', '-g', '!node_modules'],
                 undefined
             );
 
