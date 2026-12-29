@@ -9,7 +9,8 @@ interface SuggestionOptions {
 
 export function useActiveSuggestions(
     query: string | null, 
-    handler: (query: string) => Promise<{
+    // Calls askAgain when it could answer the same query better now
+    handler: (query: string, askAgain: () => void) => Promise<{
         key: string,
         text: string,
         component: React.ElementType
@@ -69,15 +70,20 @@ export function useActiveSuggestions(
         });
     }, [wrapAround]);
 
+    const currentQuery = React.useRef(query);
+
     // Sync query to suggestions
     const sync = React.useMemo(() => {
-        return new ValueSync<string | null>(async (query) => {
+        const ask = async (query: string | null) => {
             console.log('🎯 useActiveSuggestions: Processing query:', JSON.stringify(query));
             if (!query) {
                 console.log('🎯 useActiveSuggestions: No query, skipping');
                 return;
             }
-            const suggestions = await handler(query);
+            const suggestions = await handler(query, () => {
+                if (query === currentQuery.current) ask(query);
+            });
+            if (query !== currentQuery.current) return; // came too late, the word has changed
             console.log('🎯 useActiveSuggestions: Got suggestions:', JSON.stringify(suggestions, (key, value) => {
                 if (key === 'component') return '[Function]';
                 return value;
@@ -120,9 +126,11 @@ export function useActiveSuggestions(
                     };
                 }
             });
-        });
+        };
+        return new ValueSync<string | null>(ask);
     }, [clampSelection, autoSelectFirst, handler]);
     React.useEffect(() => {
+        currentQuery.current = query;
         sync.setValue(query);
     }, [query]);
 

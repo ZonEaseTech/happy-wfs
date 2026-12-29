@@ -98,4 +98,23 @@ describe('autocomplete suggestions', () => {
 
         expect(suggestions).toEqual([]);
     });
+
+    it('does not make people wait for the file list, and passes on that it is in', async () => {
+        let filesAreIn: (() => void) | undefined;
+        vi.mocked(searchFiles).mockImplementationOnce(async (_sessionId, _query, options) => {
+            filesAreIn = options?.onNewList;
+            return [];
+        });
+        const onNewFiles = vi.fn();
+
+        const suggestions = await getSuggestions('session-1', '@al', {
+            friends: [friend('u1', 'alice', 'Alice')],
+            onNewFiles,
+        });
+
+        expect(suggestions.map(item => item.key)).toEqual(['friend-u1']);
+        expect(onNewFiles).not.toHaveBeenCalled();
+        filesAreIn?.();
+        expect(onNewFiles).toHaveBeenCalledTimes(1);
+    });
 });

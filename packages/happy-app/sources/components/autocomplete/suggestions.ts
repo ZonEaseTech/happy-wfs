@@ -14,6 +14,8 @@ interface GetSuggestionsOptions {
     friends?: MentionableUser[];
     companyMembers?: MentionableUser[];
     includeFriends?: boolean;
+    /** Called when no file matched but a newer file list has come in since: ask again. */
+    onNewFiles?: () => void;
 }
 
 // The popup scrolls, so offer every match rather than the first few; the cap
@@ -66,13 +68,13 @@ export async function getDraftSuggestions(source: DraftCommandSource, query: str
     return [];
 }
 
-export async function getFileMentionSuggestions(sessionId: string, query: string): Promise<AgentInputSuggestion[]> {
+export async function getFileMentionSuggestions(sessionId: string, query: string, onNewFiles: () => void = () => { }): Promise<AgentInputSuggestion[]> {
     // Remove the "@" prefix for searching
     const searchTerm = query.slice(1);
     
     try {
         // Use the file search cache with fuzzy matching
-        const files = await searchFiles(sessionId, searchTerm, { limit: 5 });
+        const files = await searchFiles(sessionId, searchTerm, { limit: 5, onNewList: onNewFiles });
         
         // Convert FileItem to suggestion format
         return files.map((file: FileItem) => ({
@@ -170,12 +172,9 @@ export async function getSuggestions(sessionId: string, query: string, options: 
             ? []
             : getCoworkerMentionSuggestions(query, options.companyMembers ?? [], friendIds);
         // People suggestions are computed locally and must not wait on the
-        // machine round-trip for files: give the file search a short budget,
-        // and let a late result fill the warm cache for the next keystroke.
-        const fileSuggestions = await Promise.race([
-            getFileMentionSuggestions(sessionId, query),
-            new Promise<AgentInputSuggestion[]>((resolve) => setTimeout(() => resolve([]), 150)),
-        ]);
+        // machine round-trip for files: this searches the file list at hand,
+        // and onNewFiles tells when a late one makes it worth asking again.
+        const fileSuggestions = await getFileMentionSuggestions(sessionId, query, options.onNewFiles);
         const result = [...friendSuggestions, ...coworkerSuggestions, ...fileSuggestions];
         console.log('💡 getSuggestions: Mention suggestions:', JSON.stringify(result.map(r => ({
             key: r.key,

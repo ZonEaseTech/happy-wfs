@@ -3,7 +3,7 @@
  * Provides fuzzy search capabilities with in-memory caching for autocomplete suggestions
  */
 
-import Fuse from 'fuse.js';
+import { searchFileList } from './fileListSearch';
 import { sessionRipgrep } from './ops';
 import { AsyncLock } from '@/utils/lock';
 
@@ -16,12 +16,15 @@ export interface FileItem {
 
 interface SearchOptions {
     limit?: number;
-    threshold?: number;
+    /**
+     * Search the list at hand, however old, instead of waiting for the device to send
+     * a new one. If that finds nothing, this is called once a newer list is in.
+     */
+    onNewList?: () => void;
 }
 
 interface SessionCache {
     files: FileItem[];
-    fuse: Fuse<FileItem> | null;
     lastRefresh: number;
     refreshLock: AsyncLock;
 }
@@ -35,37 +38,12 @@ class FileSearchCache {
         if (!cache) {
             cache = {
                 files: [],
-                fuse: null,
                 lastRefresh: 0,
                 refreshLock: new AsyncLock()
             };
             this.sessions.set(sessionId, cache);
         }
         return cache;
-    }
-
-    private initializeFuse(cache: SessionCache) {
-        if (cache.files.length === 0) {
-            cache.fuse = null;
-            return;
-        }
-
-        const fuseOptions = {
-            keys: [
-                { name: 'fileName', weight: 0.7 },  // Higher weight for file/directory name
-                { name: 'fullPath', weight: 0.3 }   // Lower weight for full path
-            ],
-            threshold: 0.3,
-            includeScore: true,
-            shouldSort: true,
-            minMatchCharLength: 1,
-            ignoreLocation: true,
-            useExtendedSearch: true,
-            // Allow fuzzy matching on slashes for directories
-            distance: 100
-        };
-
-        cache.fuse = new Fuse(cache.files, fuseOptions);
     }
 
     private async ensureCacheValid(sessionId: string): Promise<void> {
@@ -79,9 +57,10 @@ class FileSearchCache {
 
         // Use lock to prevent concurrent refreshes for this session
         await cache.refreshLock.inLock(async () => {
-            // Double-check after acquiring lock
-            const currentTime = Date.now();
-            if (currentTime - cache.lastRefresh < 1000) { // Skip if refreshed within last second
+            // Double-check after acquiring lock: whoever was ahead in the queue has
+            // usually refreshed it by now. An empty list only counts for a second.
+            const age = Date.now() - cache.lastRefresh;
+            if (age < (cache.files.length > 0 ? this.cacheTimeout : 1000)) {
                 return;
             }
 
@@ -121,13 +100,11 @@ class FileSearchCache {
 
             // Add all files
             filePaths.forEach(path => {
-                const parts = path.split('/');
-                const fileName = parts[parts.length - 1] || path;
-                const filePath = parts.slice(0, -1).join('/') || '';
+                const nameStart = path.lastIndexOf('/') + 1;
 
                 cache.files.push({
-                    fileName,
-                    filePath: filePath ? filePath + '/' : '',
+                    fileName: path.slice(nameStart) || path,
+                    filePath: path.slice(0, nameStart),
                     fullPath: path,
                     fileType: 'file' as const
                 });
@@ -136,12 +113,10 @@ class FileSearchCache {
             // Add unique directories with trailing slash
             const directories = new Set<string>();
             filePaths.forEach(path => {
-                const parts = path.split('/');
-                for (let i = 1; i <= parts.length - 1; i++) {
-                    const dirPath = parts.slice(0, i).join('/');
-                    if (dirPath) {
-                        directories.add(dirPath);
-                    }
+                // A folder seen before has its parents listed already
+                if (directories.has(path.slice(0, path.lastIndexOf('/')))) return;
+                for (let end = path.indexOf('/', 1); end !== -1; end = path.indexOf('/', end + 1)) {
+                    directories.add(path.slice(0, end));
                 }
             });
 
@@ -159,35 +134,34 @@ class FileSearchCache {
             });
 
             cache.lastRefresh = Date.now();
-            this.initializeFuse(cache);
 
             console.log(`FileSearchCache: Cached ${cache.files.length} files and directories for session ${sessionId}`);
         });
     }
 
     async search(sessionId: string, query: string, options: SearchOptions = {}): Promise<FileItem[]> {
-        await this.ensureCacheValid(sessionId);
+        const { limit = 10, onNewList } = options;
         const cache = this.getOrCreateSessionCache(sessionId);
-
-        if (!cache.fuse || cache.files.length === 0) {
-            return [];
+        const lastRefresh = cache.lastRefresh;
+        const refresh = this.ensureCacheValid(sessionId);
+        if (!onNewList) {
+            await refresh;
         }
-
-        const { limit = 10, threshold = 0.3 } = options;
 
         // If query is empty, return most recently modified files
-        if (!query || query.trim().length === 0) {
-            return cache.files.slice(0, limit);
+        const found = !query || query.trim().length === 0
+            ? cache.files.slice(0, limit)
+            : searchFileList(cache.files, query, limit);
+
+        if (onNewList) {
+            refresh.then(() => {
+                // Files already on screen stay put: swapping them could move one from under a finger
+                if (found.length === 0 && cache.files.length > 0 && cache.lastRefresh !== lastRefresh) {
+                    onNewList();
+                }
+            }, () => { }); // the next search tries again
         }
-
-        // Perform fuzzy search
-        const searchOptions = {
-            limit,
-            threshold
-        };
-
-        const results = cache.fuse.search(query, searchOptions);
-        return results.map(result => result.item);
+        return found;
     }
 
     getAllFiles(sessionId: string): FileItem[] {

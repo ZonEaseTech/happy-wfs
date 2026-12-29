@@ -1989,13 +1989,14 @@ function SessionViewLoaded({ sessionId, session, isDesktopPanelMode, rightPanelT
             }}
             // Autocomplete configuration
             autocompletePrefixes={['@', '/', '$']}
-            autocompleteSuggestions={(query) => getSuggestions(sessionId, query, {
+            autocompleteSuggestions={(query, askAgain) => getSuggestions(sessionId, query, {
                 // Everyone can @ their own friends (mentioning shares the
                 // session with them, capped at edit for collaborators);
                 // collaborators additionally see session participants loaded
                 // into companyMentionMembers so they can @ the owner.
                 friends: acceptedFriends,
                 companyMembers: companyMentionMembers,
+                onNewFiles: askAgain,
             })}
             usageData={sessionUsage ? {
                 inputTokens: sessionUsage.inputTokens,

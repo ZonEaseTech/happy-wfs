@@ -125,7 +125,7 @@ interface AgentInputProps {
         };
     };
     autocompletePrefixes: string[];
-    autocompleteSuggestions: (query: string) => Promise<{ key: string, text: string, component: React.ElementType }[]>;
+    autocompleteSuggestions: (query: string, askAgain: () => void) => Promise<{ key: string, text: string, component: React.ElementType }[]>;
     usageData?: {
         inputTokens: number;
         outputTokens: number;
