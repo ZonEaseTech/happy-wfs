@@ -15,8 +15,8 @@ import { ActionMenuItem } from '@/components/ActionMenu';
 import { t } from '@/text';
 
 interface UseArchiveSessionOptions {
-    /** Override default post-archive navigation. If omitted, replaces to "/" (web)
-     *  or pops back twice (native). */
+    /** Override default post-archive navigation. If omitted, returns to the open
+     *  list at "/" (web) or pops back twice (native). */
     onArchived?: () => void;
 }
 
@@ -44,7 +44,9 @@ export function useArchiveSession(session: Session, options: UseArchiveSessionOp
             return;
         }
         if (Platform.OS === 'web') {
-            router.replace('/');
+            // Back to the list already open underneath, still scrolled where it
+            // was; replace() would open a second one, at the top.
+            router.dismissTo('/');
         } else {
             router.back();
             router.back();

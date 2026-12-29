@@ -167,10 +167,12 @@ function SessionInfoContent({ session, embedded = false, onSelectRepoTab }: { se
 
     // Web uses browser history (router.back == window.history.back), which can land
     // anywhere when the session was opened via direct URL, refresh, or external link.
+    // dismissTo goes to the list by name instead: the one already open underneath,
+    // still scrolled where it was, or a new one if there is none.
     // Native has a deterministic expo-router stack, so two back() calls reliably return to the list.
     const navigateAfterArchive = useCallback(() => {
         if (Platform.OS === 'web') {
-            router.replace('/');
+            router.dismissTo('/');
         } else {
             router.back();
             router.back();

@@ -133,6 +133,10 @@ export function SortableSessionRows({ sessions, enabled, onReorder, renderRow }:
     }, [idsKey, order]);
 
     const onRowLayout = React.useCallback((id: string, height: number) => {
+        // Opening a session on a phone hides this list with display:none (web),
+        // and every row then measures 0. Taking that collapses the group, so on
+        // the way back there is nothing to scroll and the list lands at the top.
+        if (height === 0) return;
         heightCache.set(id, height);
         if (heightsRef.current[id] === height) return;
         heightsRef.current = { ...heightsRef.current, [id]: height };

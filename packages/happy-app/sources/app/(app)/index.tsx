@@ -13,10 +13,12 @@ import { Typography } from "@/constants/Typography";
 import { trackAccountCreated, trackAccountRestored } from '@/track';
 import { HomeHeaderNotAuth } from "@/components/HomeHeader";
 import { MainView } from "@/components/MainView";
+import { useKeepScreenOnBrowserBack } from "@/hooks/useKeepScreenOnBrowserBack";
 import { t } from '@/text';
 
 export default function Home() {
     const auth = useAuth();
+    useKeepScreenOnBrowserBack();
     if (!auth.isAuthenticated) {
         return <NotAuthenticated />;
     }
