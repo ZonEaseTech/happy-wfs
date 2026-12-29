@@ -47,12 +47,20 @@ export const FileMentionSuggestion = React.memo(({ fileName, filePath, fileType 
                     color={styles.iconColor.color}
                 />
             </View>
-            <Text 
-                style={styles.fileNameText}
-                numberOfLines={1}
-            >
-                {filePath}{fileName}
-            </Text>
+            <View style={styles.textColumn}>
+                <Text
+                    style={styles.titleText}
+                    numberOfLines={1}
+                >
+                    {fileName}
+                </Text>
+                <Text
+                    style={styles.subtitleText}
+                    numberOfLines={1}
+                >
+                    {filePath || t('files.projectRoot')}
+                </Text>
+            </View>
             <Text style={styles.labelText}>
                 {fileType === 'folder' ? t('agentInput.suggestion.folderLabel') : t('agentInput.suggestion.fileLabel')}
             </Text>
@@ -75,15 +83,15 @@ function PersonMentionSuggestion({ username, displayName, label }: FriendMention
                     color={styles.iconColor.color}
                 />
             </View>
-            <View style={styles.friendTextContainer}>
+            <View style={styles.textColumn}>
                 <Text
-                    style={styles.friendDisplayNameText}
+                    style={styles.titleText}
                     numberOfLines={1}
                 >
                     {displayName}
                 </Text>
                 <Text
-                    style={styles.friendUsernameText}
+                    style={styles.subtitleText}
                     numberOfLines={1}
                 >
                     @{username}
@@ -136,22 +144,16 @@ const styles = StyleSheet.create((theme) => ({
     iconColor: {
         color: theme.colors.textSecondary,
     },
-    fileNameText: {
-        flex: 1,
-        fontSize: 14,
-        color: theme.colors.textSecondary,
-        ...Typography.default(),
-    },
-    friendTextContainer: {
+    textColumn: {
         flex: 1,
         minWidth: 0,
     },
-    friendDisplayNameText: {
+    titleText: {
         fontSize: 14,
         color: theme.colors.text,
         ...Typography.default('semiBold'),
     },
-    friendUsernameText: {
+    subtitleText: {
         marginTop: 2,
         fontSize: 12,
         color: theme.colors.textSecondary,
