@@ -1,5 +1,14 @@
 # Changelog
 
+## Version 107 - 2026-12-29
+
+Finding files with @ is quick in very large folders, and easier to read on a phone.
+
+- Sessions: typing @ in the message box no longer stutters in folders with tens of thousands of files, even after you pick a folder with a long path.
+- Sessions: the @ list fills in by itself as soon as the files have loaded, for example right after you open a session. You no longer have to type another letter.
+- Sessions: each file in the @ list shows its name on one line and its folder below, so the name no longer gets cut off on a phone.
+- Sessions: search on the session's files page is faster in large folders too.
+
 ## Version 106 - 2026-12-29
 
 Finding files with @ no longer lists what is inside node_modules.
