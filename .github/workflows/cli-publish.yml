@@ -13,7 +13,11 @@ on:
 
 permissions:
   contents: read
-  id-token: write   # required for npm provenance
+  # npm trusted publishing (and provenance): npm trades this run's identity for
+  # a one-off publish token, so there is no NPM_TOKEN to expire. npmjs.com only
+  # accepts this repository and this file name (package Settings -> Trusted
+  # Publisher), so renaming the file breaks publishing until it is changed there.
+  id-token: write
 
 jobs:
   publish:
@@ -23,15 +27,10 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24   # trusted publishing needs npm >= 11.5.1
           cache: yarn
           cache-dependency-path: yarn.lock
           registry-url: https://registry.npmjs.org
-
-      - name: Verify npm token
-        run: npm whoami --registry https://registry.npmjs.org
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -82,14 +81,10 @@ jobs:
             echo "publishing ${name}@${version}"
             (cd "$dir" && npm publish --provenance --access public)
           done
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Publish to npm
         working-directory: packages/happy-cli
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Summary
         run: |

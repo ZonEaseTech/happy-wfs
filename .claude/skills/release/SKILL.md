@@ -287,7 +287,7 @@ git push origin $VERSION
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `cli-publish.yml` 报 `npm whoami` 失败 | `NPM_TOKEN` secret 过期 | 让用户到仓库 Settings → Secrets 更新 |
+| `cli-publish.yml` 最后一步 `npm publish` 报 E404 / E401 / ENEEDAUTH | 发布不用 `NPM_TOKEN`，靠 npm 上的 Trusted Publisher 绑定；没绑、字段填错或工作流文件改了名都会这样报 | 让包的所有者到 npmjs.com → `@zonease/happy` → Settings → Trusted Publisher 核对：`ZonEaseTech` / `happy-wfs` / `cli-publish.yml`，允许 `npm publish`，再重跑 |
 | Tag 已推但 Release 页没出现 | iOS/Android 构建失败，`needs` 卡住 | 看 Actions 日志，修复后 delete + retag |
 | Docker 镜像没推成功 | Docker Hub token 过期 | `DOCKERHUB_TOKEN` secret 更新 |
 | `git push origin v2.0.4` 失败：already exists | 该版本号已用过 | 确认是误操作还是版本冲突；选新号或 `git push origin :refs/tags/v2.0.4` 先删再推（慎用，若已触发过 workflow 会重复发布） |
