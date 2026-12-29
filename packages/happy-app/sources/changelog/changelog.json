@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "version": 106,
+      "date": "2026-12-29",
+      "summary": "Finding files with @ no longer lists what is inside node_modules.",
+      "changes": [
+        "Sessions: typing @ in the message box, or searching on the session's files page, skips node_modules folders, so your own files are no longer crowded out in folders that hold a lot of packages.",
+        "Sessions: a session whose folder is only that large because of node_modules no longer drops its connection, and does not have to be restarted."
+      ],
+      "rawMarkdown": "## Version 106 - 2026-12-29\n\n\nFinding files with @ no longer lists what is inside node_modules.\n\n- Sessions: typing @ in the message box, or searching on the session's files page, skips node_modules folders, so your own files are no longer crowded out in folders that hold a lot of packages.\n- Sessions: a session whose folder is only that large because of node_modules no longer drops its connection, and does not have to be restarted."
+    },
+    {
       "version": 105,
       "date": "2026-12-29",
       "summary": "In a phone browser, the session list stays where you left it.",
@@ -1085,5 +1095,5 @@
       "rawMarkdown": "## Version 1 - 2025-05-12\n\n\nWelcome to Happy - your secure, encrypted mobile companion for Claude Code. This inaugural release establishes the foundation for private, powerful AI interactions on the go.\n\n- Implemented end-to-end encrypted session management ensuring complete privacy\n- Integrated intelligent voice assistant with natural conversation capabilities\n- Added experimental file manager with syntax highlighting and tree navigation\n- Built seamless real-time synchronization across all your devices\n- Established native support for iOS, Android, and responsive web interfaces"
     }
   ],
-  "latestVersion": 105
+  "latestVersion": 106
 }

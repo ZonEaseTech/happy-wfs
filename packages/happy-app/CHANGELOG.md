@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 106 - 2026-12-29
+
+Finding files with @ no longer lists what is inside node_modules.
+
+- Sessions: typing @ in the message box, or searching on the session's files page, skips node_modules folders, so your own files are no longer crowded out in folders that hold a lot of packages.
+- Sessions: a session whose folder is only that large because of node_modules no longer drops its connection, and does not have to be restarted.
+
 ## Version 105 - 2026-12-29
 
 In a phone browser, the session list stays where you left it.
