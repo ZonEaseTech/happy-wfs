@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 105 - 2026-12-29
+
+In a phone browser, the session list stays where you left it.
+
+- Sessions: going back from a session, with the back button or a swipe, returns to the same place in the list instead of the top. This works in every tab of the list.
+- Sessions: archiving a session from its page or its info page keeps your place too. The rows below it move up by one.
+
 ## Version 104 - 2026-12-22
 
 Claude sessions still on Opus 5.5 or Sonnet 5 move to Opus 5.6 and Sonnet 5.6.
